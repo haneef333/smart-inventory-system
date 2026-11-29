@@ -24,7 +24,7 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response, WebSocket, WebSocketDisconnect
 
-from auth import auth_enabled, verify_token
+from auth import auth_enabled, read_token
 from database import get_connection
 from realtime import hub, notify_owner
 from schemas import OnlineOrderDecline, OnlineOrderIn, OnlineOrderStatusUpdate
@@ -473,9 +473,12 @@ def update_online_order_status(order_id: int, update: OnlineOrderStatusUpdate, b
 @router.websocket("/ws")
 async def owner_alerts(ws: WebSocket, token: str | None = None):
     """The owner's app connects here to hear about new orders instantly."""
-    if auth_enabled() and not verify_token(token):
-        await ws.close(code=4401)  # 4401 = not logged in
-        return
+    if auth_enabled():
+        payload = read_token(token)
+        # storefront orders belong to the admin account only
+        if not payload or payload.get("uid", "admin") != "admin":
+            await ws.close(code=4401)  # 4401 = not logged in
+            return
     await hub.connect(ws)
     try:
         while True:

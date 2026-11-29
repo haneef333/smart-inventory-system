@@ -19,7 +19,8 @@ from collections import defaultdict, deque
 
 from fastapi import APIRouter, HTTPException, Request
 
-from schemas import OwnerLogin
+import accounts
+from schemas import OwnerLogin, SignupBody
 
 OWNER_PASSWORD = os.getenv("OWNER_PASSWORD", "")
 TOKEN_DAYS = 7
@@ -46,23 +47,32 @@ def _sign(payload: str) -> str:
     return _b64(hmac.new(_SIGNING_KEY, payload.encode(), hashlib.sha256).digest())
 
 
-def create_token() -> tuple[str, int]:
+def create_token(uid: str = "admin", role: str = "owner") -> tuple[str, int]:
     expires_at = int(time.time()) + TOKEN_DAYS * 86400
-    payload = _b64(json.dumps({"exp": expires_at, "role": "owner"}).encode())
+    payload = _b64(json.dumps({"exp": expires_at, "role": role, "uid": uid}).encode())
     return f"{payload}.{_sign(payload)}", expires_at
 
 
-def verify_token(token: str | None) -> bool:
+def read_token(token: str | None) -> dict | None:
+    """Returns the token's contents if it is genuine and not expired, otherwise None.
+    Tokens issued before accounts existed have no "uid" and count as the admin."""
     if not token or "." not in token:
-        return False
+        return None
     payload, signature = token.rsplit(".", 1)
     if not hmac.compare_digest(signature, _sign(payload)):
-        return False
+        return None
     try:
         data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
     except ValueError:
-        return False
-    return data.get("exp", 0) > time.time()
+        return None
+    if data.get("exp", 0) <= time.time():
+        return None
+    data.setdefault("uid", "admin")
+    return data
+
+
+def verify_token(token: str | None) -> bool:
+    return read_token(token) is not None
 
 
 def token_from_header(authorization: str | None) -> str | None:
@@ -87,16 +97,58 @@ def _check_rate_limit(ip: str):
 
 @router.get("/status")
 def auth_status():
-    return {"auth_required": auth_enabled()}
+    return {"auth_required": auth_enabled(), "signup_enabled": True}
 
 
 @router.post("/login")
 def login(body: OwnerLogin, request: Request):
+    ip = request.client.host if request.client else "unknown"
+
+    # A customer account: email + password
+    if body.email and body.email.strip():
+        _check_rate_limit(ip)
+        user = accounts.authenticate(body.email, body.password)
+        if not user:
+            raise HTTPException(status_code=401, detail="That email or password is not right.")
+        token, expires_at = create_token(user["id"], "user")
+        return {"token": token, "expires_at": expires_at, "user": {**user, "role": "user"}}
+
+    # The owner (admin): password only
     if not auth_enabled():
         token, expires_at = create_token()
-        return {"token": token, "expires_at": expires_at}
-    _check_rate_limit(request.client.host if request.client else "unknown")
+        return {"token": token, "expires_at": expires_at, "user": _admin_user()}
+    _check_rate_limit(ip)
     if not hmac.compare_digest(body.password.encode(), OWNER_PASSWORD.encode()):
         raise HTTPException(status_code=401, detail="That password is not right.")
     token, expires_at = create_token()
-    return {"token": token, "expires_at": expires_at}
+    return {"token": token, "expires_at": expires_at, "user": _admin_user()}
+
+
+@router.post("/signup", status_code=201)
+def signup(body: SignupBody, request: Request):
+    _check_rate_limit(request.client.host if request.client else "unknown")
+    try:
+        user = accounts.create_user(body.name, body.email, body.password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    token, expires_at = create_token(user["id"], "user")
+    return {"token": token, "expires_at": expires_at, "user": {**user, "role": "user"}}
+
+
+@router.get("/me")
+def me(request: Request):
+    data = read_token(token_from_header(request.headers.get("authorization")))
+    if data is None:
+        if auth_enabled():
+            raise HTTPException(status_code=401, detail="Please log in.")
+        return _admin_user()
+    if data["uid"] == "admin":
+        return _admin_user()
+    user = accounts.get_user(data["uid"])
+    if not user:
+        raise HTTPException(status_code=401, detail="Please log in.")
+    return {**user, "role": "user"}
+
+
+def _admin_user() -> dict:
+    return {"id": "admin", "name": "Owner", "email": None, "role": "admin"}

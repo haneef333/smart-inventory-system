@@ -103,3 +103,10 @@ class OnlineOrderStatusUpdate(BaseModel):
 
 class OwnerLogin(BaseModel):
     password: str
+    email: Optional[str] = None  # leave empty for the owner (admin) password login
+
+
+class SignupBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(max_length=200)
+    password: str = Field(min_length=8, max_length=128)

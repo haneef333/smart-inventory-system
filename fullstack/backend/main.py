@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import accounts
 import auth
+import database
 from database import init_schema
 from data_pipeline import run_startup_pipeline
 from routers import inventory, recipes, orders, dashboard, forecast, expenses, shopping_list, tasks, portfolio, online_orders
@@ -14,7 +16,7 @@ from routers import inventory, recipes, orders, dashboard, forecast, expenses, s
 app = FastAPI(title="Smart Inventory System API")
 
 # ---- Owner login: every /api route needs a token, except the few below ----
-PUBLIC_API_PATHS = {"/api/health", "/api/auth/status", "/api/auth/login"}
+PUBLIC_API_PATHS = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/signup"}
 INTEGRATION_SECRET = os.getenv("INTEGRATION_SECRET", "dev-integration-secret")
 
 
@@ -22,19 +24,31 @@ INTEGRATION_SECRET = os.getenv("INTEGRATION_SECRET", "dev-integration-secret")
 async def require_owner_login(request: Request, call_next):
     path = request.url.path
     if (
-        not auth.auth_enabled()
-        or request.method == "OPTIONS"  # browser pre-flight checks carry no token
+        request.method == "OPTIONS"  # browser pre-flight checks carry no token
         or not path.startswith("/api/")
         or path in PUBLIC_API_PATHS
     ):
         return await call_next(request)
-    # Calls from the storefront prove themselves with the shared secret instead
+
+    # Work out whose data this request is about: "admin" (the existing database)
+    # or a customer account (their own private database).
+    uid = None
     secret = request.headers.get("x-integration-secret")
     if secret and hmac.compare_digest(secret, INTEGRATION_SECRET):
-        return await call_next(request)
-    if auth.verify_token(auth.token_from_header(request.headers.get("authorization"))):
-        return await call_next(request)
-    return JSONResponse({"detail": "Please log in."}, status_code=401)
+        uid = database.ADMIN_ID  # storefront calls always belong to the admin
+    else:
+        payload = auth.read_token(auth.token_from_header(request.headers.get("authorization")))
+        if payload:
+            uid = payload["uid"]
+        elif not auth.auth_enabled():
+            uid = database.ADMIN_ID  # login switched off (local use): open, as before
+    if uid is None:
+        return JSONResponse({"detail": "Please log in."}, status_code=401)
+    try:
+        database.use_user_db(uid)
+    except ValueError:
+        return JSONResponse({"detail": "Please log in."}, status_code=401)
+    return await call_next(request)
 
 
 # Added after the login check on purpose: the middleware added last runs first,
@@ -55,6 +69,7 @@ app.mount("/uploads/portfolio", StaticFiles(directory=UPLOAD_DIR), name="portfol
 
 @app.on_event("startup")
 def on_startup():
+    accounts.init_accounts()
     init_schema()
     run_startup_pipeline()
 

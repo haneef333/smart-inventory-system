@@ -1,15 +1,59 @@
-import sqlite3
 import os
+import re
+import sqlite3
+import threading
+from contextvars import ContextVar
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
-DB_PATH = os.path.join(DATA_DIR, "inventory.db")
+DB_PATH = os.path.join(DATA_DIR, "inventory.db")  # the admin's database (your existing data)
+USERS_DIR = os.path.join(DATA_DIR, "users")       # one empty-to-start database per customer account
 
 os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(USERS_DIR, exist_ok=True)
+
+# Which database the current request should use. The login middleware sets this
+# for every request, so all the routers keep calling get_connection() unchanged.
+_current_db: ContextVar[str] = ContextVar("current_db", default=DB_PATH)
+
+ADMIN_ID = "admin"
+_USER_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_ready: set[str] = set()
+_ready_lock = threading.Lock()
 
 
-def get_connection():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+def user_db_path(uid: str) -> str:
+    if uid == ADMIN_ID:
+        return DB_PATH
+    if not _USER_ID_RE.match(uid or ""):
+        raise ValueError("bad user id")
+    return os.path.join(USERS_DIR, f"{uid}.db")
+
+
+def use_user_db(uid: str) -> None:
+    """Point the rest of this request at this person's database (creating it the first time)."""
+    path = user_db_path(uid)
+    if uid != ADMIN_ID and uid not in _ready:
+        with _ready_lock:
+            if uid not in _ready:
+                init_schema(path)
+                _create_empty_demand_table(path)
+                _ready.add(uid)
+    _current_db.set(path)
+
+
+def _create_empty_demand_table(db_path):
+    """New accounts start with no sales history, so the Forecast page has an (empty) table to read."""
+    conn = get_connection(db_path)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS daily_product_demand_clean (Date TEXT, Item TEXT, quantity_sold INTEGER)"
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_connection(db_path=None):
+    conn = sqlite3.connect(db_path or _current_db.get(), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -23,9 +67,9 @@ def table_exists(cursor, table_name):
     return cursor.fetchone() is not None
 
 
-def init_schema():
+def init_schema(db_path=None):
     """Create base tables if they don't already exist. Safe to call repeatedly."""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
 
     cursor.execute("""

@@ -23,9 +23,12 @@ def smape(y_true, y_pred):
 @router.get("/products")
 def list_forecastable_products():
     conn = get_connection()
-    rows = conn.execute(
-        "SELECT DISTINCT Item FROM daily_product_demand_clean ORDER BY Item"
-    ).fetchall()
+    try:
+        rows = conn.execute(
+            "SELECT DISTINCT Item FROM daily_product_demand_clean ORDER BY Item"
+        ).fetchall()
+    except Exception:
+        rows = []  # no sales history yet (new account)
     conn.close()
     return [r["Item"] for r in rows]
 
