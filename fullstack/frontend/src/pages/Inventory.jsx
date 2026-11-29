@@ -59,7 +59,7 @@ export default function Inventory() {
       {notice && <Banner text={notice} color="var(--sage)" />}
       {error && <Banner text={error} color="var(--jam)" />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Add new item">
           <form onSubmit={handleAdd}>
             <div style={field}>
@@ -102,7 +102,7 @@ export default function Inventory() {
 
         <Panel title={`Current stock (${items.length})`}>
           <div style={{ overflowX: 'auto' }}>
-            <table style={table}>
+            <table style={table} className="wide-table">
               <thead>
                 <tr>
                   {['Item', 'Category', 'Qty', 'Cost/unit', 'Status', 'Restock', ''].map(h => (

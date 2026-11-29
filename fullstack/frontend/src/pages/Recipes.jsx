@@ -52,7 +52,7 @@ export default function Recipes() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Add recipe line">
           <form onSubmit={handleAdd}>
             <div style={field}>

@@ -51,7 +51,7 @@ export default function Forecast() {
 
       {data && !loading && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 20 }}>
+          <div className="grid-3" style={{ marginBottom: 20 }}>
             <TicketCard eyebrow="Last actual demand" value={data.last_actual} accent="butter" />
             <TicketCard
               eyebrow="Trend"
@@ -67,7 +67,7 @@ export default function Forecast() {
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
+          <div className="two-col" style={{ marginBottom: 20 }}>
             <Panel title="Model comparison">
               <table style={table}>
                 <thead>

@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { getAuthStatus, ownerToken } from './api/client'
 import OwnerLogin from './components/OwnerLogin'
 import Sidebar from './components/Sidebar'
-import BottomNav from './components/BottomNav'
+import MobileNav from './components/MobileNav'
 import Dashboard from './pages/Dashboard'
 import Inventory from './pages/Inventory'
 import Recipes from './pages/Recipes'
@@ -38,10 +38,11 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <div style={{ display: 'flex' }}>
+      <div className="app-shell">
         <div className="desktop-sidebar">
           <Sidebar onLogout={auth.required ? logout : null} />
         </div>
+        <MobileNav onLogout={auth.required ? logout : null} />
         <main className="app-main" style={{ flex: 1, padding: '28px 36px', maxWidth: 1280 }}>
           <OnlineOrdersBanner />
           <Routes>
@@ -56,7 +57,6 @@ export default function App() {
             <Route path="/portfolio" element={<Portfolio />} />
           </Routes>
         </main>
-        <BottomNav />
       </div>
     </BrowserRouter>
   )

@@ -51,7 +51,7 @@ export default function ShoppingList() {
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Planned batches">
           <div style={field}>
             <label style={label}>Product</label>

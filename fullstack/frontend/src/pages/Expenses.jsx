@@ -83,17 +83,17 @@ export default function Expenses() {
         <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Track ingredient, packaging, and running costs</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 16 }}>
+      <div className="grid-2" style={{ marginBottom: 16 }}>
         <TicketCard eyebrow="Total expenses" value={money(total)} accent="jam" />
         <TicketCard eyebrow="This month" value={money(thisMonth)} accent="amber" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 20 }}>
+      <div className="grid-2" style={{ marginBottom: 20 }}>
         <TicketCard eyebrow="Raw material" value={money(rawMaterialTotal)} accent="sage" />
         <TicketCard eyebrow="Packaging" value={money(packagingTotal)} accent="butter" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Log an expense">
           <form onSubmit={handleSubmit}>
             <div style={field}>

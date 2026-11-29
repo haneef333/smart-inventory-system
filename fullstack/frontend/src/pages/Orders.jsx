@@ -82,14 +82,14 @@ export default function Orders() {
         <TicketCard eyebrow="Total orders amount" value={`₹${(cashTotal + onlineTotal).toFixed(0)}`} accent="amber" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 20 }}>
+      <div className="grid-4" style={{ marginBottom: 20 }}>
         <TicketCard eyebrow="Cash" value={`₹${cashTotal.toFixed(0)}`} accent="sage" />
         <TicketCard eyebrow="Online" value={`₹${onlineTotal.toFixed(0)}`} accent="butter" />
         <TicketCard eyebrow="Pending orders" value={pendingCount} accent="jam" />
         <TicketCard eyebrow="Completed orders" value={completedCount} accent="sage" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Place order">
           <form onSubmit={handleSubmit}>
             <div style={field}>

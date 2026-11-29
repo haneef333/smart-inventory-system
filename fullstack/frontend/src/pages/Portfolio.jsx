@@ -57,7 +57,7 @@ export default function Portfolio() {
         <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Show off your bakes</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="split">
         <Panel title="Add a photo">
           <form onSubmit={handleSubmit}>
             <div style={field}>

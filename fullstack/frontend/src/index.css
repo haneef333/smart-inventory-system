@@ -97,10 +97,29 @@ h1, h2, h3, h4 {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Bottom tab nav (mobile only) --- */
-.bottom-nav {
+/* --- Mobile top bar / drawer (hidden on desktop) --- */
+.mobile-topbar, .mobile-backdrop, .mobile-drawer {
   display: none;
 }
+
+.app-shell {
+  display: flex;
+}
+
+.app-main {
+  min-width: 0; /* lets tables/grids shrink instead of pushing the page sideways */
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
 .kpi-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -147,59 +166,102 @@ h1, h2, h3, h4 {
   }
 }
 @media (max-width: 860px) {
-  .desktop-sidebar {
-    display: none !important;
-  }
+  body { max-width: 100%; overflow-x: hidden; }
+
+  .desktop-sidebar { display: none !important; }
+
+  .app-shell { display: block; }
 
   .app-main {
-    padding: 16px 16px 90px 16px !important;
+    padding: 12px 14px calc(32px + env(safe-area-inset-bottom, 0px)) !important;
     max-width: 100% !important;
   }
 
-  .bottom-nav {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    background: var(--panel);
-    border-top: 1px solid var(--panel-border);
-    padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
-  }
+  /* stack every side-by-side layout */
+  .split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .grid-3 { grid-template-columns: 1fr; gap: 10px; }
+  .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .grid-2 { gap: 10px; }
 
-  .bottom-nav-item {
-    flex: 1;
+  h1 { font-size: 28px !important; line-height: 1.15; }
+
+  /* panels: tighter padding, tables scroll inside the card */
+  .panel { padding: 14px !important; overflow-x: auto; }
+  .panel table { min-width: 460px; }
+  .panel table.wide-table { min-width: 680px; }
+
+  /* bigger tap targets, and 16px inputs stop iOS from zooming on focus */
+  input, select, textarea { font-size: 16px !important; min-height: 42px; }
+  button { min-height: 38px; }
+
+  /* --- top bar --- */
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: 56px;
+    padding: 0 14px;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--charcoal-soft);
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .mobile-menu-btn {
+    width: 40px;
+    height: 40px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    text-decoration: none;
-    color: var(--flour-dim);
-    font-size: 10px;
-    padding: 6px 2px;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 9px;
+    background: transparent;
+    border: 1px solid var(--panel-border);
     border-radius: 10px;
+    cursor: pointer;
   }
-
-  .bottom-nav-icon {
-    font-size: 18px;
-    line-height: 1;
+  .mobile-menu-btn span {
+    display: block;
+    height: 2px;
+    background: var(--flour);
+    border-radius: 2px;
   }
-
-  .bottom-nav-item.active {
-    color: var(--flour);
-  }
-
-  .bottom-nav-item.home {
-    background: var(--amber);
+  .mobile-brand { display: flex; align-items: center; gap: 10px; }
+  .mobile-brand-mark {
+    width: 30px; height: 30px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(155deg, var(--amber), #8f5326);
     color: var(--charcoal);
-    border-radius: 12px;
-    margin-top: -14px;
-    padding-top: 10px;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    font-family: var(--font-display); font-weight: 700; font-size: 12px;
   }
+  .mobile-brand-name { font-family: var(--font-display); font-weight: 600; font-size: 17px; }
 
-  .bottom-nav-item.home.active {
-    color: var(--charcoal);
+  /* --- slide-out drawer --- */
+  .mobile-backdrop {
+    display: block;
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease;
   }
+  .mobile-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  .mobile-drawer {
+    display: block;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 70;
+    width: min(290px, 82vw);
+    overflow-y: auto;
+    background: var(--charcoal-soft);
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  .mobile-drawer.open { transform: translateX(0); }
+  .mobile-drawer aside { width: 100% !important; min-width: 0 !important; height: auto !important; min-height: 100%; position: static !important; }
+  .mobile-drawer nav a { padding: 13px 12px !important; font-size: 15px !important; }
+}
+
+@media (max-width: 420px) {
+  .kpi-row { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: 1fr; }
 }
