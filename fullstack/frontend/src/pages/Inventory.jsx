@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getInventory, addInventoryItem, restockItem, deleteInventoryItem } from '../api/client'
 import Panel from '../components/Panel'
+import VoiceAdd from '../components/VoiceAdd'
 import { input, label, field, buttonPrimary, buttonDanger, table, th, td, badge } from '../components/ui'
 
 const emptyForm = { item_name: '', category: '', quantity: 0, unit: '', cost_per_unit: 0, reorder_threshold: 10 }
@@ -58,6 +59,8 @@ export default function Inventory() {
 
       {notice && <Banner text={notice} color="var(--sage)" />}
       {error && <Banner text={error} color="var(--jam)" />}
+
+      <VoiceAdd existing={items} onDone={m => { setNotice(m); setError(''); load() }} />
 
       <div className="split">
         <Panel title="Add new item">

@@ -109,6 +109,7 @@ function stop() {
   clearInterval(timer)
   clearTimeout(retryTimer)
   timer = null
+  summary = { new: 0, active: 0 } // don't show one account's counts to the next login
   if (socket) { socket.onclose = null; socket.close(); socket = null }
 }
 

@@ -32,6 +32,9 @@ api.interceptors.response.use(
 
 export const getAuthStatus = () => api.get('/auth/status').then(r => r.data)
 export const ownerLogin = (password) => api.post('/auth/login', { password }).then(r => r.data)
+export const userLogin = (email, password) => api.post('/auth/login', { email, password }).then(r => r.data)
+export const signup = (name, email, password) => api.post('/auth/signup', { name, email, password }).then(r => r.data)
+export const getMe = () => api.get('/auth/me').then(r => r.data)
 
 // WebSocket address for live order alerts, e.g. ws://127.0.0.1:8000/api/online-orders/ws
 export function onlineOrdersSocketUrl() {

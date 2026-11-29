@@ -7,7 +7,8 @@ import { getDashboardMeta, getDashboardSummary, getOrders, getExpenses } from '.
 import TicketCard from '../components/TicketCard'
 import Panel from '../components/Panel'
 import TaskCalendar from '../components/TaskCalendar'
-import { input, label, field } from '../components/ui'
+import { Link } from 'react-router-dom'
+import { input, label, field, buttonPrimary } from '../components/ui'
 
 const PIE_COLORS = ['#c17a3d', '#7c9473', '#c1503a', '#e8c468', '#8f6fae', '#4f8fa8', '#b8875a', '#5c8f6d']
 
@@ -36,6 +37,7 @@ export default function Dashboard() {
         end_date: m.max_date || '',
         product: 'All',
       })
+      if (!m.min_date) setLoading(false) // brand-new account: nothing to load yet
     })
   }, [])
 
@@ -106,6 +108,20 @@ export default function Dashboard() {
       </div>
 
       {loading && <div className="eyebrow">Loading…</div>}
+
+      {!loading && !meta.min_date && (
+        <Panel title="Welcome 👋" style={{ marginBottom: 20 }}>
+          <p style={{ marginTop: 0, color: 'var(--flour-dim)' }}>
+            Your account is empty, so you can set it up your own way. A good order to start:
+          </p>
+          <ol style={{ color: 'var(--flour-dim)', paddingLeft: 20, lineHeight: 1.8 }}>
+            <li><b style={{ color: 'var(--flour)' }}>Inventory</b>: add your ingredients. You can just say them: “sugar 5kg, 16 eggs, 1kg dark compound”.</li>
+            <li><b style={{ color: 'var(--flour)' }}>Recipes</b>: say what goes into each product.</li>
+            <li><b style={{ color: 'var(--flour)' }}>Orders</b>: record sales. Stock goes down automatically and this dashboard fills in.</li>
+          </ol>
+          <Link to="/inventory" style={{ ...buttonPrimary, display: 'inline-block', textDecoration: 'none' }}>Add ingredients</Link>
+        </Panel>
+      )}
 
       {!loading && summary?.empty && (
         <Panel><div>No sales data for this selection.</div></Panel>

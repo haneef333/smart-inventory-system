@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 
 // Phone-only top bar with a hamburger that opens the full navigation drawer.
-export default function MobileNav({ onLogout }) {
+export default function MobileNav({ onLogout, user }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
 
@@ -36,7 +36,7 @@ export default function MobileNav({ onLogout }) {
 
       <div className={`mobile-backdrop${open ? ' open' : ''}`} onClick={() => setOpen(false)} />
       <div className={`mobile-drawer${open ? ' open' : ''}`}>
-        <Sidebar onLogout={onLogout} />
+        <Sidebar onLogout={onLogout} user={user} />
       </div>
     </>
   )

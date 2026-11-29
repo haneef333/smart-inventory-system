@@ -13,8 +13,10 @@ const NAV_ITEMS = [
   { to: '/forecast', label: 'Forecast', icon: '↗' },
 ]
 
-export default function Sidebar({ onLogout }) {
+export default function Sidebar({ onLogout, user }) {
   const summary = useOnlineOrderSummary()
+  const isAdmin = !user || user.role === 'admin'
+  const items = NAV_ITEMS.filter(i => isAdmin || i.to !== '/online-orders')
   return (
     <aside style={styles.sidebar}>
       <div style={styles.brand}>
@@ -26,7 +28,7 @@ export default function Sidebar({ onLogout }) {
       </div>
 
       <nav style={styles.nav}>
-        {NAV_ITEMS.map(item => (
+        {items.map(item => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -44,6 +46,11 @@ export default function Sidebar({ onLogout }) {
           </NavLink>
         ))}
       </nav>
+      {user && (
+        <div style={{ marginTop: 16, padding: '0 8px', fontSize: 13, color: 'var(--flour-dim)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          Signed in as <b style={{ color: 'var(--flour)' }}>{user.name}</b>
+        </div>
+      )}
       {onLogout && (
         <button type="button" onClick={onLogout} style={styles.logout}>Log out</button>
       )}

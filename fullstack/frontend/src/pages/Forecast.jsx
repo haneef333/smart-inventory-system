@@ -9,6 +9,7 @@ import { input, label, field, table, th, td, badge } from '../components/ui'
 
 export default function Forecast() {
   const [products, setProducts] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const [selected, setSelected] = useState('')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -18,6 +19,7 @@ export default function Forecast() {
     getForecastProducts().then(list => {
       setProducts(list)
       setSelected(list[0] || '')
+      setLoaded(true)
     })
   }, [])
 
@@ -37,7 +39,15 @@ export default function Forecast() {
         <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Demand prediction from real historical sales — Moving Average vs XGBoost vs Prophet</p>
       </div>
 
-      <div style={{ ...field, width: 280, marginBottom: 20 }}>
+      {loaded && products.length === 0 && (
+        <Panel>
+          <div style={{ color: 'var(--flour-dim)' }}>
+            No sales history yet. Forecasts need at least 40 days of sales for a product, so this page will be empty until you have been recording orders for a while.
+          </div>
+        </Panel>
+      )}
+
+      <div style={{ ...field, width: 280, marginBottom: 20, display: products.length ? 'block' : 'none' }}>
         <label style={label}>Product</label>
         <select style={input} value={selected} onChange={e => setSelected(e.target.value)}>
           {products.map(p => <option key={p} value={p}>{p}</option>)}
