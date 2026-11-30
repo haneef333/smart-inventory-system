@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getInventory, addInventoryItem, restockItem, deleteInventoryItem, updateInventoryItem } from '../api/client'
 import Panel from '../components/Panel'
+import PageHeader from '../components/PageHeader'
 import VoiceAdd from '../components/VoiceAdd'
-import { input, label, field, buttonPrimary, buttonGhost, buttonDanger, table, th, td, badge } from '../components/ui'
+import { input, label, field, buttonPrimary, buttonGhost, buttonDanger, badge } from '../components/ui'
 
 // Stock is kept in kg, litres, pieces or packets. Grams and ml are entered as kg and litres (500 g = 0.5).
 const UNITS = ['kg', 'l', 'pcs', 'packet']
@@ -92,10 +93,7 @@ export default function Inventory() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Inventory</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Ingredients, what you paid for them, and reorder levels. Weights are in kg, liquids in litres.</p>
-      </div>
+      <PageHeader title="Inventory" subtitle="What’s on your shelf, what you paid, and when to reorder. Weights are in kg, liquids in litres." />
 
       {notice && <Banner text={notice} color="var(--sage)" />}
       {error && <Banner text={error} color="var(--jam)" />}
@@ -103,16 +101,22 @@ export default function Inventory() {
       <VoiceAdd existing={items} onDone={m => { say(m); load() }} />
 
       <Panel title={`Current stock (${items.length})`} style={{ marginBottom: 20 }}>
-        <p style={{ color: 'var(--flour-dim)', fontSize: 12, marginTop: 0 }}>
-          <strong>Stock value</strong> is what's on your shelf now, at the average price you paid; it goes down as orders use the stock.{' '}
-          <strong>Spent so far</strong> is everything you've paid for the item; it only goes up when you buy more.
-        </p>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={table} className="wide-table inventory-table">
+        <details className="help">
+          <summary>What do these numbers mean?</summary>
+          <p>
+            <strong>Stock value</strong> is what’s on your shelf now, at the average price you paid. It goes down as orders use the stock.{' '}
+            <strong>Spent so far</strong> is everything you’ve paid for the item. It only goes up when you buy more.
+          </p>
+          <p>
+            Bought more? Enter the quantity and what you paid, then Add. Wrong price? Use Edit to set the price per kg. That revalues the stock but doesn’t change what you’ve spent.
+          </p>
+        </details>
+        <div className="table-scroll">
+          <table className="data-table card-table wide-table inventory-table">
             <thead>
               <tr>
                 {['Item', 'In stock', 'Avg price', 'Stock value', 'Spent so far', 'Last bought', 'Status', 'Add stock (qty, ₹ paid)', ''].map(h => (
-                  <th key={h} style={th}>{h}</th>
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -123,31 +127,31 @@ export default function Inventory() {
                 const isEditing = editing?.id === it.id
                 const last = it.last_purchase
                 return (
-                  <tr key={it.id}>
-                    <td style={td}>
+                  <tr key={it.id} className={low ? 'row-low' : ''}>
+                    <td className="card-title">
                       {it.item_name}
                       <div style={{ color: 'var(--flour-dim)', fontSize: 11 }}>{it.category}</div>
                     </td>
-                    <td style={td} className="num">
+                    <td data-label="In stock" className="num">
                       {isEditing
                         ? <input type="number" step="any" min="0" style={{ ...input, width: 80, padding: '6px 8px' }} value={editing.quantity}
                             onChange={e => setEditing(x => ({ ...x, quantity: e.target.value }))} aria-label={`${it.item_name} quantity in ${it.unit}`} />
                         : <>{qty(it.quantity)} {it.unit}</>}
                     </td>
-                    <td style={td} className="num">
+                    <td data-label="Avg price" className="num">
                       {isEditing
                         ? <input type="number" step="any" min="0" style={{ ...input, width: 90, padding: '6px 8px' }} value={editing.cost_per_unit}
                             onChange={e => setEditing(x => ({ ...x, cost_per_unit: e.target.value }))} aria-label={`${it.item_name} price per ${it.unit}`} />
                         : <>{money(it.cost_per_unit)}<span style={{ color: 'var(--flour-dim)' }}>/{it.unit}</span></>}
                     </td>
-                    <td style={td} className="num">{money(it.stock_value)}</td>
-                    <td style={td} className="num">{money(it.total_spent)}</td>
-                    <td style={{ ...td, fontSize: 12 }} className="num">
+                    <td data-label="Stock value" className="num">{money(it.stock_value)}</td>
+                    <td data-label="Spent so far" className="num">{money(it.total_spent)}</td>
+                    <td data-label="Last bought" style={{ fontSize: 12 }} className="num">
                       {last
                         ? <>{qty(last.quantity)} {last.unit}{last.cost ? ` for ${money(last.cost)}` : ''}<div style={{ color: 'var(--flour-dim)' }}>{shortDate(last.purchased_at)}</div></>
                         : <span style={{ color: 'var(--flour-dim)' }}>—</span>}
                     </td>
-                    <td style={td}>
+                    <td data-label="Status">
                       {isEditing
                         ? <label style={{ fontSize: 11, color: 'var(--flour-dim)' }}>Reorder at
                             <input type="number" step="any" min="0" style={{ ...input, width: 70, padding: '6px 8px', marginTop: 3 }} value={editing.reorder_threshold}
@@ -155,10 +159,11 @@ export default function Inventory() {
                           </label>
                         : <span style={badge(low ? 'var(--jam)' : 'var(--sage)')}>{low ? 'Low stock' : 'OK'}</span>}
                     </td>
-                    <td style={td}>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <td data-label="Add stock" className="card-full">
+                      <div className="restock-row">
                         <input
                           type="number" min="0" step="any" placeholder={it.unit}
+                          className="restock-qty"
                           style={{ ...input, width: 64, padding: '6px 8px' }}
                           value={r.qty || ''}
                           onChange={e => setRestock(s => ({ ...s, [it.id]: { ...r, qty: e.target.value } }))}
@@ -166,6 +171,7 @@ export default function Inventory() {
                         />
                         <input
                           type="number" min="0" step="any" placeholder="₹"
+                          className="restock-cost"
                           style={{ ...input, width: 72, padding: '6px 8px' }}
                           value={r.cost || ''}
                           onChange={e => setRestock(s => ({ ...s, [it.id]: { ...r, cost: e.target.value } }))}
@@ -174,7 +180,7 @@ export default function Inventory() {
                         <button style={{ ...buttonPrimary, padding: '6px 10px', fontSize: 12 }} onClick={() => handleRestock(it)}>Add</button>
                       </div>
                     </td>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                    <td className="card-actions" style={{ whiteSpace: 'nowrap' }}>
                       {isEditing
                         ? <>
                             <button style={{ ...buttonPrimary, padding: '6px 10px', fontSize: 12, marginRight: 6 }} onClick={saveEdit}>Save</button>
@@ -195,18 +201,15 @@ export default function Inventory() {
             {items.length > 0 && (
               <tfoot>
                 <tr>
-                  <td style={{ ...td, fontWeight: 600 }} colSpan={3}>Total</td>
-                  <td style={{ ...td, fontWeight: 600 }} className="num">{money(totals.value)}</td>
-                  <td style={{ ...td, fontWeight: 600 }} className="num">{money(totals.spent)}</td>
-                  <td style={td} colSpan={4} />
+                  <td style={{ fontWeight: 600 }} colSpan={3} className="card-title">Total</td>
+                  <td data-label="Stock value" style={{ fontWeight: 600 }} className="num">{money(totals.value)}</td>
+                  <td data-label="Spent so far" style={{ fontWeight: 600 }} className="num">{money(totals.spent)}</td>
+                  <td colSpan={4} className="card-hide" />
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
-        <p style={{ color: 'var(--flour-dim)', fontSize: 12, marginBottom: 0 }}>
-          Bought more? Enter the quantity and what you paid, then Add. Wrong price? Use Edit to set the price per kg; this revalues the stock but doesn't change what you've spent.
-        </p>
       </Panel>
 
       <Panel title="Add new item">

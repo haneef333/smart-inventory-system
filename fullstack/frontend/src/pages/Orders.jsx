@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getProducts, getOrders, placeOrder, updateOrderStatus } from '../api/client'
 import Panel from '../components/Panel'
+import PageHeader from '../components/PageHeader'
 import TicketCard from '../components/TicketCard'
-import { input, label, field, buttonPrimary, table, th, td, badge } from '../components/ui'
+import { input, label, field, buttonPrimary, badge } from '../components/ui'
+import { inr, niceDate, niceDateTime } from '../utils/format'
 
 const DELIVERY_COLORS = { pending: '#e8c468', delivered: '#7c9473', cancelled: '#c1503a' }
 const PAYMENT_COLORS = { unpaid: '#c1503a', paid: '#7c9473' }
@@ -17,6 +19,7 @@ export default function Orders() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [shown, setShown] = useState(30) // long lists load 30 at a time
 
   const load = () => {
     getProducts().then(list => {
@@ -73,21 +76,15 @@ export default function Orders() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Orders</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Place an order — stock is checked and deducted automatically</p>
-      </div>
+      <PageHeader title="Orders" subtitle="Record a sale at the counter. Stock is checked and taken out automatically." />
 
-      <div style={{ marginBottom: 16 }}>
-        <TicketCard eyebrow="Total orders amount" value={`₹${(cashTotal + onlineTotal).toFixed(0)}`} accent="amber" />
-      </div>
-
-      <div className="grid-4" style={{ marginBottom: 20 }}>
-        <TicketCard eyebrow="Cash" value={`₹${cashTotal.toFixed(0)}`} accent="sage" />
-        <TicketCard eyebrow="Online" value={`₹${onlineTotal.toFixed(0)}`} accent="butter" />
-        <TicketCard eyebrow="Pending orders" value={pendingCount} accent="jam" />
-        <TicketCard eyebrow="Completed orders" value={completedCount} accent="sage" />
-      </div>
+      <dl className="stat-strip">
+        <div><dt>All orders</dt><dd className="num">{inr(cashTotal + onlineTotal)}</dd></div>
+        <div><dt>Cash</dt><dd className="num">{inr(cashTotal)}</dd></div>
+        <div><dt>Online</dt><dd className="num">{inr(onlineTotal)}</dd></div>
+        <div><dt>To hand over</dt><dd className="num">{pendingCount}</dd></div>
+        <div><dt>Delivered</dt><dd className="num">{completedCount}</dd></div>
+      </dl>
 
       <div className="split">
         <Panel title="Place order">
@@ -156,48 +153,63 @@ export default function Orders() {
           )}
         </Panel>
 
-        <Panel title={`Order history (${orders.length})`}>
-          <div style={{ maxHeight: 560, overflowY: 'auto' }}>
-            <table style={table}>
+        <Panel title={`All orders (${orders.length})`}>
+          <div className="scroll-box">
+            <table className="data-table card-table">
               <thead>
-                <tr>{['Product', 'Qty', 'Price', 'Customer', 'Due', 'Method', 'Delivery', 'Payment', 'Date'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                <tr>{['Product', 'Qty', 'Price', 'Customer', 'Due', 'Paid by', 'Delivery', 'Payment', 'Ordered'].map(h => <th key={h}>{h}</th>)}</tr>
               </thead>
               <tbody>
-                {orders.map(o => (
+                {orders.slice(0, shown).map(o => (
                   <tr key={o.id}>
-                    <td style={td}>{o.product_name}</td>
-                    <td style={td} className="num">{o.quantity}</td>
-                    <td style={td} className="num">₹{o.selling_price}</td>
-                    <td style={{ ...td, color: 'var(--flour-dim)' }}>{o.customer_name || '—'}</td>
-                    <td style={{ ...td, color: 'var(--flour-dim)' }}>{o.due_date || '—'}</td>
-                    <td style={td}>
+                    <td data-label="Product" className="card-title">
+                      {o.product_name}
+                      {o.online_order_id && <span className="tag">From website</span>}
+                    </td>
+                    <td data-label="Qty" className="num">{o.quantity}</td>
+                    <td data-label="Price" className="num">{inr(o.selling_price)}</td>
+                    <td data-label="Customer" className="muted">{o.customer_name || '—'}</td>
+                    <td data-label="Due" className="muted">{o.due_date ? niceDate(o.due_date) : '—'}</td>
+                    <td data-label="Paid by">
                       <span style={badge(o.payment_method === 'online' ? '#4f8fa8' : '#7c9473')}>
-                        {o.payment_method || 'cash'}
+                        {o.payment_method === 'online' ? 'Online' : 'Cash'}
                       </span>
                     </td>
-                    <td style={td}>
-                      <span
-                        style={{ ...badge(DELIVERY_COLORS[o.delivery_status] || '#e8c468'), cursor: 'pointer' }}
-                        title="Click to change"
+                    <td data-label="Delivery">
+                      <button
+                        type="button"
+                        className="badge-btn"
+                        style={badge(DELIVERY_COLORS[o.delivery_status] || '#e8c468')}
+                        title="Tap to change"
+                        aria-label={`Delivery: ${o.delivery_status}. Tap to change`}
                         onClick={() => cycleDeliveryStatus(o)}
                       >
                         {o.delivery_status}
-                      </span>
+                      </button>
                     </td>
-                    <td style={td}>
-                      <span
-                        style={{ ...badge(PAYMENT_COLORS[o.payment_status] || '#c1503a'), cursor: 'pointer' }}
-                        title="Click to change"
+                    <td data-label="Payment">
+                      <button
+                        type="button"
+                        className="badge-btn"
+                        style={badge(PAYMENT_COLORS[o.payment_status] || '#c1503a')}
+                        title="Tap to change"
+                        aria-label={`Payment: ${o.payment_status}. Tap to change`}
                         onClick={() => togglePaymentStatus(o)}
                       >
                         {o.payment_status}
-                      </span>
+                      </button>
                     </td>
-                    <td style={{ ...td, color: 'var(--flour-dim)' }}>{o.order_date}</td>
+                    <td data-label="Ordered" className="muted">{niceDateTime(o.order_date)}</td>
                   </tr>
                 ))}
+                {orders.length === 0 && <tr><td colSpan={9} className="muted">No orders yet.</td></tr>}
               </tbody>
             </table>
+            {orders.length > shown && (
+              <button type="button" className="btn show-more" onClick={() => setShown(n => n + 30)}>
+                Show more ({orders.length - shown} older)
+              </button>
+            )}
           </div>
         </Panel>
       </div>

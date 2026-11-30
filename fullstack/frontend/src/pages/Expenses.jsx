@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getExpenses, getExpenseCategories, addExpense, deleteExpense } from '../api/client'
 import Panel from '../components/Panel'
-import TicketCard from '../components/TicketCard'
-import { input, label, field, buttonPrimary, buttonDanger, table, th, td, badge } from '../components/ui'
+import PageHeader from '../components/PageHeader'
+import { input, label, field, buttonPrimary, buttonDanger, badge } from '../components/ui'
+import { niceDateTime } from '../utils/format'
 
 function money(n) {
   return `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
@@ -24,6 +25,7 @@ export default function Expenses() {
   const [form, setForm] = useState({ description: '', category: '', amount: '' })
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [shown, setShown] = useState(30) // long lists load 30 at a time
 
   const load = () => {
     getExpenses().then(setExpenses)
@@ -78,20 +80,14 @@ export default function Expenses() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Expenses</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Track ingredient, packaging, and running costs</p>
-      </div>
+      <PageHeader title="Expenses" subtitle="Ingredients, packaging, rent and other costs. Stock you buy is added here automatically." />
 
-      <div className="grid-2" style={{ marginBottom: 16 }}>
-        <TicketCard eyebrow="Total expenses" value={money(total)} accent="jam" />
-        <TicketCard eyebrow="This month" value={money(thisMonth)} accent="amber" />
-      </div>
-
-      <div className="grid-2" style={{ marginBottom: 20 }}>
-        <TicketCard eyebrow="Raw material" value={money(rawMaterialTotal)} accent="sage" />
-        <TicketCard eyebrow="Packaging" value={money(packagingTotal)} accent="butter" />
-      </div>
+      <dl className="stat-strip">
+        <div><dt>This month</dt><dd className="num">{money(thisMonth)}</dd></div>
+        <div><dt>All time</dt><dd className="num">{money(total)}</dd></div>
+        <div><dt>Raw material</dt><dd className="num">{money(rawMaterialTotal)}</dd></div>
+        <div><dt>Packaging</dt><dd className="num">{money(packagingTotal)}</dd></div>
+      </dl>
 
       <div className="split">
         <Panel title="Log an expense">
@@ -134,30 +130,35 @@ export default function Expenses() {
         </Panel>
 
         <Panel title={`Expense log (${expenses.length})`}>
-          <div style={{ maxHeight: 560, overflowY: 'auto' }}>
-            <table style={table}>
+          <div className="scroll-box">
+            <table className="data-table card-table">
               <thead>
-                <tr>{['Description', 'Category', 'Amount', 'Date', ''].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                <tr>{['What', 'Category', 'Amount', 'Date', ''].map(h => <th key={h}>{h}</th>)}</tr>
               </thead>
               <tbody>
-                {expenses.map(e => (
+                {expenses.slice(0, shown).map(e => (
                   <tr key={e.id}>
-                    <td style={td}>{e.description}</td>
-                    <td style={td}>
+                    <td data-label="What" className="card-title">{e.description}</td>
+                    <td data-label="Category">
                       <span style={badge(CATEGORY_COLORS[e.category] || '#b8875a')}>{e.category}</span>
                     </td>
-                    <td style={td} className="num">{money(e.amount)}</td>
-                    <td style={{ ...td, color: 'var(--flour-dim)' }}>{e.expense_date}</td>
-                    <td style={td}>
-                      <button style={buttonDanger} onClick={() => handleDelete(e.id)}>Delete</button>
+                    <td data-label="Amount" className="num">{money(e.amount)}</td>
+                    <td data-label="Date" className="muted">{niceDateTime(e.expense_date)}</td>
+                    <td className="card-actions">
+                      <button style={buttonDanger} onClick={() => handleDelete(e.id)} aria-label={`Delete expense: ${e.description}`}>Delete</button>
                     </td>
                   </tr>
                 ))}
                 {expenses.length === 0 && (
-                  <tr><td style={td} colSpan={5}>No expenses logged yet.</td></tr>
+                  <tr><td colSpan={5} className="muted">No expenses logged yet.</td></tr>
                 )}
               </tbody>
             </table>
+            {expenses.length > shown && (
+              <button type="button" className="btn show-more" onClick={() => setShown(n => n + 30)}>
+                Show more ({expenses.length - shown} older)
+              </button>
+            )}
           </div>
         </Panel>
       </div>

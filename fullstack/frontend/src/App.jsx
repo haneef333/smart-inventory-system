@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { getAuthStatus, getMe, ownerToken } from './api/client'
 import AuthScreen from './components/AuthScreen'
 import Sidebar from './components/Sidebar'
 import MobileNav from './components/MobileNav'
-import Dashboard from './pages/Dashboard'
-import Inventory from './pages/Inventory'
-import Recipes from './pages/Recipes'
-import Orders from './pages/Orders'
-import Forecast from './pages/Forecast'
-import Expenses from './pages/Expenses'
-import ShoppingList from './pages/ShoppingList'
-import Portfolio from './pages/Portfolio'
-import OnlineOrders from './pages/OnlineOrders'
+import BottomNav from './components/BottomNav'
 import OnlineOrdersBanner from './components/OnlineOrdersBanner'
+import Home from './pages/Home'
+import OrdersHub from './pages/OrdersHub'
+import StockHub from './pages/StockHub'
+import CalendarPage from './pages/CalendarPage'
+import Expenses from './pages/Expenses'
+import Analytics from './pages/Analytics'
+import Portfolio from './pages/Portfolio'
+
+// Go to the top when the page changes (but not when only the tab changes)
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
 
 export default function App() {
   // 'checking' until we know whether the backend has a password set
@@ -47,27 +53,39 @@ export default function App() {
   if (auth.state === 'checking') return null
   if (auth.state === 'login') return <AuthScreen onLoggedIn={u => { setUser(u || null); setAuth(a => ({ ...a, state: 'ok' })) }} />
 
+  const isAdmin = !user || user.role === 'admin'
+  const onLogout = auth.required ? logout : null
+
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="app-shell">
         <div className="desktop-sidebar">
-          <Sidebar onLogout={auth.required ? logout : null} user={user} />
+          <Sidebar onLogout={onLogout} user={user} />
         </div>
-        <MobileNav onLogout={auth.required ? logout : null} user={user} />
-        <main className="app-main" style={{ flex: 1, padding: '28px 36px', maxWidth: 1280 }}>
-          {(!user || user.role === 'admin') && <OnlineOrdersBanner />}
+        <MobileNav />
+        <main className="app-main">
+          {isAdmin && <OnlineOrdersBanner />}
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/recipes" element={<Recipes />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/online-orders" element={<OnlineOrders />} />
-            <Route path="/forecast" element={<Forecast />} />
+            <Route path="/" element={<Home user={user} />} />
+            <Route path="/orders" element={<OrdersHub user={user} />} />
+            <Route path="/stock" element={<StockHub />} />
+            <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/expenses" element={<Expenses />} />
-            <Route path="/shopping-list" element={<ShoppingList />} />
+            <Route path="/analytics" element={<Analytics />} />
             <Route path="/portfolio" element={<Portfolio />} />
+
+            {/* old addresses still work (bookmarks, order alerts) */}
+            <Route path="/dashboard" element={<Navigate to="/" replace />} />
+            <Route path="/online-orders" element={<Navigate to="/orders?tab=online" replace />} />
+            <Route path="/inventory" element={<Navigate to="/stock" replace />} />
+            <Route path="/recipes" element={<Navigate to="/stock?tab=recipes" replace />} />
+            <Route path="/shopping-list" element={<Navigate to="/stock?tab=shopping" replace />} />
+            <Route path="/forecast" element={<Navigate to="/analytics?tab=forecast" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <BottomNav onLogout={onLogout} user={user} />
       </div>
     </BrowserRouter>
   )

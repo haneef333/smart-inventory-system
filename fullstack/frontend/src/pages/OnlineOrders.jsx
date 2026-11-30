@@ -6,6 +6,8 @@ import {
   alertsEnabled, disableAlerts, enableAlerts, refreshOnlineOrderSummary, useOnlineOrderEvents, useOnlineOrderSummary,
 } from '../hooks/useOnlineOrderSummary'
 import { badge, buttonGhost, buttonPrimary, input } from '../components/ui'
+import PageHeader from '../components/PageHeader'
+import Icon from '../components/Icon'
 
 const TABS = [
   { key: 'new', label: 'New' },
@@ -74,21 +76,19 @@ export default function OnlineOrders() {
 
   return (
     <div>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 30 }}>Online orders</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>
-          Orders placed on the storefront. Accepting an order deducts its ingredients using your recipes.
-        </p>
+      <PageHeader title="Online orders" subtitle="Orders from your website. Accepting an order takes its ingredients out of stock using your recipes.">
         <button
           type="button"
           onClick={toggleAlerts}
-          style={{ ...buttonGhost, marginTop: 12, color: alertsOn ? 'var(--butter)' : 'var(--flour-dim)' }}
+          className="btn btn-small"
+          aria-pressed={alertsOn}
+          style={{ marginTop: 10, color: alertsOn ? 'var(--butter)' : 'var(--flour-dim)' }}
         >
-          {alertsOn ? '🔔 Sound alerts on' : '🔕 Turn on sound alerts for new orders'}
+          <Icon name="bell" size={15} /> {alertsOn ? 'Sound alerts on' : 'Turn on sound alerts for new orders'}
         </button>
-      </div>
+      </PageHeader>
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+      <div className="sub-tabs" role="group" aria-label="Show orders">
         {TABS.map(t => {
           const count = t.key === 'new' ? summary.new : t.key === 'active' ? summary.active : null
           const active = tab === t.key
@@ -97,12 +97,8 @@ export default function OnlineOrders() {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              style={{
-                ...buttonGhost,
-                background: active ? 'var(--panel)' : 'transparent',
-                color: active ? 'var(--butter)' : 'var(--flour-dim)',
-                borderColor: active ? 'rgba(232,196,104,0.45)' : 'var(--panel-border)',
-              }}
+              className={`sub-tab${active ? ' active' : ''}`}
+              aria-pressed={active}
             >
               {t.label}{count ? ` (${count})` : ''}
             </button>
@@ -120,14 +116,14 @@ export default function OnlineOrders() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
         {orders?.map(o => <OrderCard key={o.id} order={o} onChange={afterChange} />)}
       </div>
     </div>
   )
 }
 
-function OrderCard({ order, onChange }) {
+export function OrderCard({ order, onChange, compact = false }) {
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState(null)
   const [result, setResult] = useState(null)
@@ -178,6 +174,14 @@ function OrderCard({ order, onChange }) {
         <span style={badge(STATUS_COLORS[order.status] || '#c9c3b4')}>{order.status}</span>
       </div>
 
+      {compact ? (
+        <p style={{ margin: '12px 0 0', fontSize: 14 }}>
+          <span style={{ color: 'var(--flour-dim)' }}>Needed by </span>
+          {niceDate(order.due_date)}{order.time_slot ? `, ${order.time_slot.toLowerCase()}` : ''}
+          <span style={{ color: 'var(--flour-dim)' }}> · {order.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'} · </span>
+          <a href={`tel:${order.customer_phone}`} style={{ color: 'var(--butter)' }}>Call</a>
+        </p>
+      ) : (
       <dl style={metaGrid}>
         <dt style={dtStyle}>Needed by</dt>
         <dd style={ddStyle}>{niceDate(order.due_date)}{order.time_slot ? `, ${order.time_slot.toLowerCase()}` : ''}</dd>
@@ -188,15 +192,16 @@ function OrderCard({ order, onChange }) {
         <dt style={dtStyle}>Payment</dt>
         <dd style={ddStyle}>{order.payment_method === 'online' ? 'UPI' : 'Cash'}, {order.payment_status}</dd>
       </dl>
+      )}
 
       <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0', fontSize: 14 }}>
         {order.items.map((i, idx) => (
           <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', borderBottom: '1px dashed var(--panel-border)' }}>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <span>{i.quantity} × {i.display_name || i.product_name}</span>
-              <span style={{ color: 'var(--flour-dim)', fontSize: 12 }}>
+              {!compact && <span style={{ color: 'var(--flour-dim)', fontSize: 12 }}>
                 Recipe: {i.product_name}{i.recipe_scale && i.recipe_scale !== 1 ? ` × ${i.recipe_scale}` : ''}
-              </span>
+              </span>}
               {i.details && <span style={{ color: 'var(--butter)', fontSize: 13 }}>{i.details}</span>}
               {i.photo_url && (
                 <a href={i.photo_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--flour-dim)', fontSize: 12 }}>
@@ -247,7 +252,7 @@ function OrderCard({ order, onChange }) {
                 : <>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Not enough stock right now</div>
                     {stock.shortages.map((s, i) => <div key={i}>{s}</div>)}
-                    <div style={{ marginTop: 6, color: 'var(--flour-dim)' }}>Restock on the Inventory page, then accept, or decline the order.</div>
+                    {!compact && <div style={{ marginTop: 6, color: 'var(--flour-dim)' }}>Restock on the Inventory page, then accept, or decline the order.</div>}
                   </>}
             </div>
           )}

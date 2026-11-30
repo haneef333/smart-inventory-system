@@ -31,6 +31,8 @@ const headerStyle = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: 10,
   marginBottom: 16,
 }
 

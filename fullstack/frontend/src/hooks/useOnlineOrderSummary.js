@@ -68,7 +68,7 @@ function announce(event) {
       body: `${event.customer} ordered ₹${Math.round(event.total)} (${event.external_id})`,
       tag: event.external_id,
     })
-    n.onclick = () => { window.focus(); window.location.assign('/online-orders') }
+    n.onclick = () => { window.focus(); window.location.assign('/orders?tab=online') }
   }
 }
 

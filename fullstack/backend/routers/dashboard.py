@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from typing import Optional
 
 import pandas as pd
@@ -203,3 +203,164 @@ def dashboard_summary(
         },
         "recent_sales": recent_sales.to_dict(orient="records"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Home page and calendar
+# ---------------------------------------------------------------------------
+# Timestamps are saved in UTC. `tz` is the browser's offset in minutes east of
+# UTC (330 for India), so "today" and "this month" match the baker's clock.
+
+def _local_today(tz: int) -> date:
+    return (datetime.utcnow() + timedelta(minutes=tz)).date()
+
+
+def _month_bounds(day: date):
+    first = day.replace(day=1)
+    prev_last = first - timedelta(days=1)
+    return first.strftime("%Y-%m"), prev_last.strftime("%Y-%m")
+
+
+def _online_items(cursor, order_ids):
+    if not order_ids:
+        return {}
+    marks = ",".join("?" * len(order_ids))
+    rows = cursor.execute(
+        f"SELECT online_order_id, COALESCE(NULLIF(display_name, ''), product_name) AS name, quantity "
+        f"FROM online_order_items WHERE online_order_id IN ({marks}) ORDER BY id",
+        list(order_ids),
+    ).fetchall()
+    items = {}
+    for r in rows:
+        items.setdefault(r["online_order_id"], []).append({"name": r["name"], "quantity": r["quantity"]})
+    return items
+
+
+def _due_orders(cursor, where_online, where_walkin, params_online, params_walkin):
+    """Online orders and walk-in orders in one list, shaped the same way."""
+    online = cursor.execute(
+        "SELECT id, external_id, customer_name, due_date, time_slot, status, total, "
+        "payment_status, fulfilment FROM online_orders WHERE " + where_online,
+        params_online,
+    ).fetchall()
+    items = _online_items(cursor, [r["id"] for r in online])
+    result = [{
+        "kind": "online",
+        "id": r["id"],
+        "ref": r["external_id"],
+        "customer_name": r["customer_name"],
+        "due_date": r["due_date"],
+        "time_slot": r["time_slot"],
+        "status": r["status"],
+        "total": r["total"] or 0,
+        "payment_status": r["payment_status"],
+        "fulfilment": r["fulfilment"],
+        "items": items.get(r["id"], []),
+    } for r in online]
+
+    walkin = cursor.execute(
+        "SELECT id, product_name, quantity, selling_price, customer_name, due_date, "
+        "delivery_status, payment_status FROM orders WHERE online_order_id IS NULL AND " + where_walkin,
+        params_walkin,
+    ).fetchall()
+    result += [{
+        "kind": "walkin",
+        "id": r["id"],
+        "ref": None,
+        "customer_name": r["customer_name"],
+        "due_date": r["due_date"],
+        "time_slot": None,
+        "status": r["delivery_status"],
+        "total": round((r["selling_price"] or 0) * (r["quantity"] or 0), 2),
+        "payment_status": r["payment_status"],
+        "fulfilment": None,
+        "items": [{"name": r["product_name"], "quantity": r["quantity"]}],
+    } for r in walkin]
+
+    result.sort(key=lambda o: (o["due_date"] or "", o["time_slot"] or "", o["kind"], o["id"]))
+    return result
+
+
+@router.get("/home")
+def dashboard_home(
+    today: Optional[date] = Query(None),
+    tz: int = Query(330, ge=-720, le=840),
+):
+    """Everything the home page needs in one call: orders waiting for a yes/no,
+    what is due today and tomorrow (and anything late), stock running low,
+    this month's money and today's tasks."""
+    today = today or _local_today(tz)
+    tomorrow = today + timedelta(days=1)
+    this_month, last_month = _month_bounds(today)
+    shift = f"{tz:+d} minutes"
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    waiting = cursor.execute("SELECT COUNT(*) FROM online_orders WHERE status = 'new'").fetchone()[0]
+
+    due = _due_orders(
+        cursor,
+        "status IN ('accepted', 'baking', 'ready') AND due_date IS NOT NULL AND due_date != '' AND due_date <= ?",
+        "delivery_status = 'pending' AND due_date IS NOT NULL AND due_date != '' AND due_date <= ?",
+        (tomorrow.isoformat(),),
+        (tomorrow.isoformat(),),
+    )
+    for order in due:
+        d = order["due_date"][:10]
+        order["when"] = "late" if d < today.isoformat() else ("today" if d == today.isoformat() else "tomorrow")
+
+    low = cursor.execute(
+        "SELECT id, item_name, quantity, unit, reorder_threshold FROM inventory "
+        "WHERE quantity <= reorder_threshold "
+        "ORDER BY CASE WHEN reorder_threshold > 0 THEN quantity / reorder_threshold ELSE 0 END, item_name"
+    ).fetchall()
+
+    def money(month):
+        sales = cursor.execute(
+            "SELECT COUNT(*), COALESCE(SUM(revenue), 0), COALESCE(SUM(profit), 0) FROM sales "
+            "WHERE strftime('%Y-%m', datetime(sale_date, ?)) = ?",
+            (shift, month),
+        ).fetchone()
+        spent = cursor.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE strftime('%Y-%m', datetime(expense_date, ?)) = ?",
+            (shift, month),
+        ).fetchone()[0]
+        return {
+            "month": month,
+            "sales": round(sales[1], 2),
+            "items_sold": sales[0],
+            "spent": round(spent, 2),
+            "left": round(sales[1] - spent, 2),
+        }
+
+    tasks = cursor.execute(
+        "SELECT * FROM tasks WHERE task_date = ? ORDER BY is_done, id", (today.isoformat(),)
+    ).fetchall()
+
+    result = {
+        "today": today.isoformat(),
+        "waiting_count": waiting,
+        "due": due,
+        "low_stock": [dict(r) for r in low],
+        "money": {"this_month": money(this_month), "last_month": money(last_month)},
+        "tasks": [dict(r) for r in tasks],
+    }
+    conn.close()
+    return result
+
+
+@router.get("/orders-by-date")
+def orders_by_date(month: str = Query(..., pattern=r"^\d{4}-\d{2}$")):
+    """Orders due in a month, for the calendar. Declined and cancelled ones are left out."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    orders = _due_orders(
+        cursor,
+        "status NOT IN ('declined', 'cancelled') AND due_date LIKE ?",
+        "delivery_status != 'cancelled' AND due_date LIKE ?",
+        (f"{month}%",),
+        (f"{month}%",),
+    )
+    conn.close()
+    return orders

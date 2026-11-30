@@ -4,8 +4,9 @@ import {
 } from 'recharts'
 import { getForecastProducts, getForecast } from '../api/client'
 import Panel from '../components/Panel'
+import PageHeader from '../components/PageHeader'
 import TicketCard from '../components/TicketCard'
-import { input, label, field, table, th, td, badge } from '../components/ui'
+import { input, label, field, badge } from '../components/ui'
 
 export default function Forecast() {
   const [products, setProducts] = useState([])
@@ -34,10 +35,7 @@ export default function Forecast() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Forecast</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Demand prediction from real historical sales — Moving Average vs XGBoost vs Prophet</p>
-      </div>
+      <PageHeader title="Forecast" subtitle="Predicted demand from your sales history, comparing Moving Average, XGBoost and Prophet." />
 
       {loaded && products.length === 0 && (
         <Panel>
@@ -47,7 +45,7 @@ export default function Forecast() {
         </Panel>
       )}
 
-      <div style={{ ...field, width: 280, marginBottom: 20, display: products.length ? 'block' : 'none' }}>
+      <div style={{ ...field, width: '100%', maxWidth: 280, marginBottom: 20, display: products.length ? 'block' : 'none' }}>
         <label style={label}>Product</label>
         <select style={input} value={selected} onChange={e => setSelected(e.target.value)}>
           {products.map(p => <option key={p} value={p}>{p}</option>)}
@@ -79,18 +77,18 @@ export default function Forecast() {
 
           <div className="two-col" style={{ marginBottom: 20 }}>
             <Panel title="Model comparison">
-              <table style={table}>
+              <table className="data-table">
                 <thead>
-                  <tr>{['Model', 'Prediction'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                  <tr>{['Model', 'Prediction'].map(h => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {data.models.map(m => (
                     <tr key={m.model}>
-                      <td style={td}>
+                      <td>
                         {m.model}
                         {m.model === data.best_model && <span style={{ ...badge('var(--sage)'), marginLeft: 8 }}>best</span>}
                       </td>
-                      <td style={td} className="num">{m.prediction}</td>
+                      <td className="num">{m.prediction}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -98,16 +96,16 @@ export default function Forecast() {
             </Panel>
 
             <Panel title="Model evaluation">
-              <table style={table}>
+              <table className="data-table">
                 <thead>
-                  <tr>{['Model', 'RMSE', 'SMAPE %'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                  <tr>{['Model', 'RMSE', 'SMAPE %'].map(h => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {data.models.map(m => (
                     <tr key={m.model}>
-                      <td style={td}>{m.model}</td>
-                      <td style={td} className="num">{m.rmse}</td>
-                      <td style={td} className="num">{m.smape}</td>
+                      <td>{m.model}</td>
+                      <td className="num">{m.rmse}</td>
+                      <td className="num">{m.smape}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useOnlineOrderSummary } from '../hooks/useOnlineOrderSummary'
+import Icon from './Icon'
 
 // Shown on every page (including phones, where there is no sidebar) while
 // storefront orders need attention.
@@ -13,16 +14,17 @@ export default function OnlineOrdersBanner() {
     document.title = newCount > 0 ? `(${newCount}) ${base}` : base
   }, [newCount])
 
-  if (pathname === '/online-orders' || (newCount === 0 && active === 0)) return null
+  // Home and Orders already list these orders
+  if (pathname === '/' || pathname === '/orders' || (newCount === 0 && active === 0)) return null
 
   const parts = []
   if (newCount) parts.push(`${newCount} new online order${newCount > 1 ? 's' : ''} to review`)
   if (active) parts.push(`${active} in progress`)
 
   return (
-    <Link to="/online-orders" style={{ ...bannerStyle, ...(newCount ? newStyle : {}) }}>
-      <span>{newCount ? '🔔' : '🧁'} {parts.join(', ')}</span>
-      <span style={{ fontWeight: 600 }}>Open online orders</span>
+    <Link to="/orders?tab=online" style={{ ...bannerStyle, ...(newCount ? newStyle : {}) }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Icon name="bell" size={16} /> {parts.join(', ')}</span>
+      <span style={{ fontWeight: 600 }}>Open orders</span>
     </Link>
   )
 }

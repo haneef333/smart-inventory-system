@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ownerLogin, userLogin, signup, ownerToken } from '../api/client'
 import { buttonPrimary, input, label } from './ui'
+import BrandMark from './BrandMark'
 
 // Sign in / create account / owner (admin) login, all on one screen.
 export default function AuthScreen({ onLoggedIn }) {
@@ -42,8 +43,10 @@ export default function AuthScreen({ onLoggedIn }) {
   return (
     <div style={wrap}>
       <form onSubmit={submit} style={card}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, marginBottom: 4 }}>Crumb &amp; Ledger</div>
-        <div className="eyebrow" style={{ marginBottom: 18 }}>inventory &amp; forecast</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+          <BrandMark size={34} />
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 24 }}>Smart Inventory</div>
+        </div>
 
         {mode !== 'admin' && (
           <div style={tabs}>

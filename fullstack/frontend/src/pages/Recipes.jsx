@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getInventory, getRecipes, getProducts, addRecipeLine } from '../api/client'
 import Panel from '../components/Panel'
-import { input, label, field, buttonPrimary, table, th, td } from '../components/ui'
+import PageHeader from '../components/PageHeader'
+import { input, label, field, buttonPrimary } from '../components/ui'
 
 export default function Recipes() {
   const [ingredients, setIngredients] = useState([])
@@ -41,10 +42,7 @@ export default function Recipes() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Recipes</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Bill of materials — ingredients per product</p>
-      </div>
+      <PageHeader title="Recipes" subtitle="What goes into each product. Orders use these to take ingredients out of stock." />
 
       {notice && (
         <div style={{ padding: '10px 14px', borderRadius: 8, marginBottom: 16, background: 'rgba(124,148,115,0.1)', border: '1px solid rgba(124,148,115,0.35)', color: 'var(--sage)', fontSize: 13 }}>
@@ -108,16 +106,16 @@ export default function Recipes() {
             {productRows.length === 0 ? (
               <div style={{ color: 'var(--flour-dim)', fontSize: 13 }}>No ingredients defined for this product yet.</div>
             ) : (
-              <table style={table}>
+              <table className="data-table">
                 <thead>
-                  <tr>{['Ingredient', 'Quantity needed', 'Unit'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                  <tr>{['Ingredient', 'Quantity needed', 'Unit'].map(h => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {productRows.map((r, i) => (
                     <tr key={i}>
-                      <td style={td}>{r.ingredient_name}</td>
-                      <td style={td} className="num">{r.quantity_needed}</td>
-                      <td style={{ ...td, color: 'var(--flour-dim)' }}>{r.unit}</td>
+                      <td>{r.ingredient_name}</td>
+                      <td className="num">{r.quantity_needed}</td>
+                      <td style={{ color: 'var(--flour-dim)' }}>{r.unit}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -127,17 +125,17 @@ export default function Recipes() {
 
           <Panel title={`All recipes (${allRecipes.length} lines)`}>
             <div style={{ maxHeight: 340, overflowY: 'auto' }}>
-              <table style={table}>
+              <table className="data-table">
                 <thead>
-                  <tr>{['Product', 'Ingredient', 'Quantity', 'Unit'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                  <tr>{['Product', 'Ingredient', 'Quantity', 'Unit'].map(h => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {allRecipes.map((r) => (
                     <tr key={r.id}>
-                      <td style={td}>{r.product_name}</td>
-                      <td style={{ ...td, color: 'var(--flour-dim)' }}>{r.ingredient_name}</td>
-                      <td style={td} className="num">{r.quantity_needed}</td>
-                      <td style={{ ...td, color: 'var(--flour-dim)' }}>{r.unit}</td>
+                      <td>{r.product_name}</td>
+                      <td style={{ color: 'var(--flour-dim)' }}>{r.ingredient_name}</td>
+                      <td className="num">{r.quantity_needed}</td>
+                      <td style={{ color: 'var(--flour-dim)' }}>{r.unit}</td>
                     </tr>
                   ))}
                 </tbody>

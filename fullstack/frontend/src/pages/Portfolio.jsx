@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getPortfolioItems, addPortfolioItem, deletePortfolioItem, portfolioImageUrl } from '../api/client'
 import Panel from '../components/Panel'
+import PageHeader from '../components/PageHeader'
 import { input, label, field, buttonPrimary, buttonDanger } from '../components/ui'
 
 export default function Portfolio() {
@@ -52,10 +53,7 @@ export default function Portfolio() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Portfolio</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>Show off your bakes</p>
-      </div>
+      <PageHeader title="Portfolio" subtitle="Photos of your bakes." />
 
       <div className="split">
         <Panel title="Add a photo">

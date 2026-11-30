@@ -80,6 +80,10 @@ export const generateShoppingList = (payload) =>
 export const getDashboardMeta = () => api.get('/dashboard/meta').then(r => r.data)
 export const getDashboardSummary = (params) =>
   api.get('/dashboard/summary', { params }).then(r => r.data)
+// Home page: waiting orders count, due today/tomorrow, running low, this month's money, today's tasks
+export const getHome = (params) => api.get('/dashboard/home', { params }).then(r => r.data)
+// Calendar: online and walk-in orders due in a month ('YYYY-MM')
+export const getOrdersByDate = (month) => api.get('/dashboard/orders-by-date', { params: { month } }).then(r => r.data)
 
 export const getForecastProducts = () => api.get('/forecast/products').then(r => r.data)
 export const getForecast = (productName) =>

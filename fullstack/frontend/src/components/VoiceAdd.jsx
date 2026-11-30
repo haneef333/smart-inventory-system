@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addInventoryItem, restockItem } from '../api/client'
 import Panel from './Panel'
 import { parseStock, guessCategory } from '../utils/parseStock'
-import { input, buttonPrimary, buttonGhost, buttonDanger, table, th, td, badge } from './ui'
+import { input, buttonPrimary, buttonGhost, buttonDanger, badge } from './ui'
 
 const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 
@@ -142,12 +142,17 @@ export default function VoiceAdd({ existing, onDone }) {
 
   return (
     <Panel title="Quick add by voice or text" style={{ marginBottom: 20 }}>
-      <p style={{ color: 'var(--flour-dim)', fontSize: 13, marginTop: 0 }}>
-        Say or type everything at once, like <em>“sugar 5kg cost 300, 16 eggs 100 rupees, butter 500 grams for 250”</em>.
-        The price is what you paid in total. Say <em>“rate 60”</em> or <em>“60 per kg”</em> to give the price per kg instead.
-        Grams are saved as kg (500 g = 0.5 kg) and ml as litres. If you already have the item, the new stock and money are added to it.
-        You can check and fix everything before it is saved.
+      <p style={{ color: 'var(--flour-dim)', fontSize: 13.5, marginTop: 0, lineHeight: 1.5 }}>
+        Say or type everything at once, like <em>“sugar 5kg cost 300, 16 eggs 100 rupees”</em>.
       </p>
+      <details className="help">
+        <summary>More about prices and units</summary>
+        <p>
+          The price is what you paid in total. Say <em>“rate 60”</em> or <em>“60 per kg”</em> to give the price per kg instead.
+          Grams are saved as kg (500 g = 0.5 kg) and ml as litres. If you already have the item, the new stock and money are added to it.
+          You can check and fix everything before it is saved.
+        </p>
+      </details>
 
       <textarea
         value={text}
@@ -183,16 +188,16 @@ export default function VoiceAdd({ existing, onDone }) {
       {rows && (
         <div style={{ marginTop: 16 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Check before saving ({rows.length})</div>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={table} className="wide-table">
+          <div className="table-scroll">
+            <table className="data-table card-table wide-table review-table">
               <thead><tr>
-                {['Item', 'Category', 'Qty', 'Unit', 'Price paid ₹', 'After saving', ''].map(h => <th key={h} style={th}>{h}</th>)}
+                {['Item', 'Category', 'Qty', 'Unit', 'Price paid ₹', 'After saving', ''].map(h => <th key={h}>{h}</th>)}
               </tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td style={td}>
-                      <input style={cell} value={r.item_name} onChange={e => update(i, { item_name: e.target.value })} disabled={!!r.match} />
+                    <td data-label="Item" className="card-full">
+                      <input style={cell} aria-label="Item name" value={r.item_name} onChange={e => update(i, { item_name: e.target.value })} disabled={!!r.match} />
                       {r.match && <div style={{ marginTop: 4 }}>
                         <span style={badge('#7c9473')}>adds to existing stock</span>
                         {r.match.unit !== r.unit && <div style={{ color: 'var(--jam)', fontSize: 11, marginTop: 3 }}>
@@ -200,22 +205,22 @@ export default function VoiceAdd({ existing, onDone }) {
                         </div>}
                       </div>}
                     </td>
-                    <td style={td}><input style={cell} value={r.category} onChange={e => update(i, { category: e.target.value })} disabled={!!r.match} /></td>
-                    <td style={td}><input style={{ ...cell, width: 80 }} type="number" step="any" min="0" value={r.quantity} onChange={e => update(i, { quantity: e.target.value })} /></td>
-                    <td style={td}>
-                      <select style={{ ...cell, width: 74 }} value={r.unit} onChange={e => update(i, { unit: e.target.value })}>
+                    <td data-label="Category"><input style={cell} aria-label="Category" value={r.category} onChange={e => update(i, { category: e.target.value })} disabled={!!r.match} /></td>
+                    <td data-label="Qty"><input style={{ ...cell, width: 80 }} aria-label="Quantity" type="number" step="any" min="0" value={r.quantity} onChange={e => update(i, { quantity: e.target.value })} /></td>
+                    <td data-label="Unit">
+                      <select style={{ ...cell, width: 74 }} aria-label="Unit" value={r.unit} onChange={e => update(i, { unit: e.target.value })}>
                         {unitChoices(r.unit).map(u => <option key={u} value={u}>{u}</option>)}
                       </select>
                     </td>
-                    <td style={td}>
-                      <input style={{ ...cell, width: 90 }} type="number" step="any" min="0" placeholder="0" value={r.price_total}
+                    <td data-label="Price paid ₹">
+                      <input style={{ ...cell, width: 90 }} aria-label="Price paid in rupees" type="number" step="any" min="0" placeholder="0" value={r.price_total}
                         onChange={e => update(i, { price_total: e.target.value })} />
                       <div style={{ color: 'var(--flour-dim)', fontSize: 11, marginTop: 3 }}>
                         {perUnit(r) > 0 ? `₹${round(perUnit(r))} per ${unitWord(r.unit)}` : 'total for this quantity'}
                       </div>
                     </td>
-                    <td style={{ ...td, fontSize: 12 }} className="num">{afterSaving(r)}</td>
-                    <td style={td}><button type="button" style={buttonDanger} onClick={() => setRows(rs => rs.filter((_, idx) => idx !== i))}>Remove</button></td>
+                    <td data-label="After saving" style={{ fontSize: 12 }} className="num">{afterSaving(r)}</td>
+                    <td className="card-actions"><button type="button" style={buttonDanger} onClick={() => setRows(rs => rs.filter((_, idx) => idx !== i))}>Remove</button></td>
                   </tr>
                 ))}
               </tbody>

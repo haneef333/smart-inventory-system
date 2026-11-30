@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ownerLogin, ownerToken } from '../api/client'
 import { buttonPrimary, input } from './ui'
+import BrandMark from './BrandMark'
 
 export default function OwnerLogin({ onLoggedIn }) {
   const [password, setPassword] = useState('')
@@ -24,7 +25,10 @@ export default function OwnerLogin({ onLoggedIn }) {
   return (
     <div style={wrap}>
       <form onSubmit={submit} style={card}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 26, marginBottom: 6 }}>Crumb &amp; Ledger</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <BrandMark size={34} />
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 24 }}>Smart Inventory</div>
+        </div>
         <p style={{ color: 'var(--flour-dim)', marginBottom: 20, fontSize: 14 }}>Enter the owner password to manage stock and orders.</p>
         <label htmlFor="owner-password" style={{ display: 'block', fontSize: 13, color: 'var(--flour-dim)', marginBottom: 6 }}>Password</label>
         <input

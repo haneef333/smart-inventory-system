@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getProducts, generateShoppingList } from '../api/client'
 import Panel from '../components/Panel'
+import PageHeader from '../components/PageHeader'
 import TicketCard from '../components/TicketCard'
-import { input, label, field, buttonPrimary, buttonGhost, buttonDanger, table, th, td } from '../components/ui'
+import { input, label, field, buttonPrimary, buttonGhost, buttonDanger } from '../components/ui'
 
 function money(n) {
   return `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
@@ -44,12 +45,7 @@ export default function ShoppingList() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 30 }}>Shopping list</h1>
-        <p style={{ color: 'var(--flour-dim)', marginTop: 6 }}>
-          Add the batches you're planning to bake — we'll work out what to buy
-        </p>
-      </div>
+      <PageHeader title="Shopping list" subtitle="Add what you plan to bake and get a list of what to buy." />
 
       <div className="split">
         <Panel title="Planned batches">
@@ -124,24 +120,24 @@ export default function ShoppingList() {
                 </div>
               )}
 
-              <div style={{ maxHeight: 480, overflowY: 'auto' }}>
-                <table style={table}>
+              <div className="scroll-box">
+                <table className="data-table card-table">
                   <thead>
-                    <tr>{['Item', 'Category', 'Need to buy', 'In stock', 'Est. cost', 'Why'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+                    <tr>{['Item', 'Category', 'Need to buy', 'In stock', 'Est. cost', 'Why'].map(h => <th key={h}>{h}</th>)}</tr>
                   </thead>
                   <tbody>
                     {result.items.map((it, i) => (
                       <tr key={i}>
-                        <td style={td}>{it.item_name}</td>
-                        <td style={{ ...td, color: 'var(--flour-dim)' }}>{it.category}</td>
-                        <td style={td} className="num">{it.purchase_qty} {it.unit || ''}</td>
-                        <td style={td} className="num">{it.currently_in_stock} {it.unit || ''}</td>
-                        <td style={td} className="num">{money(it.estimated_cost)}</td>
-                        <td style={{ ...td, color: 'var(--flour-dim)', fontSize: 12 }}>{it.reason}</td>
+                        <td className="card-title">{it.item_name}</td>
+                        <td data-label="Category" style={{ color: 'var(--flour-dim)' }}>{it.category}</td>
+                        <td data-label="Need to buy" className="num">{it.purchase_qty} {it.unit || ''}</td>
+                        <td data-label="In stock" className="num">{it.currently_in_stock} {it.unit || ''}</td>
+                        <td data-label="Est. cost" className="num">{money(it.estimated_cost)}</td>
+                        <td data-label="Why" style={{ color: 'var(--flour-dim)', fontSize: 12 }}>{it.reason}</td>
                       </tr>
                     ))}
                     {result.items.length === 0 && (
-                      <tr><td style={td} colSpan={6}>Nothing to buy — you're fully stocked.</td></tr>
+                      <tr><td colSpan={6}>Nothing to buy — you're fully stocked.</td></tr>
                     )}
                   </tbody>
                 </table>
