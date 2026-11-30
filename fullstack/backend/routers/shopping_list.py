@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from database import get_connection
 from schemas import ShoppingListRequest
+from stock import recipe_needs
 
 router = APIRouter(prefix="/api/shopping-list", tags=["shopping-list"])
 
@@ -34,7 +35,7 @@ def low_stock_checklist():
                 "unit": item["unit"],
                 "current_quantity": qty,
                 "reorder_threshold": threshold,
-                "suggested_purchase_qty": round(suggested_qty, 2),
+                "suggested_purchase_qty": round(suggested_qty, 3),
                 "estimated_cost": round(suggested_qty * (item["cost_per_unit"] or 0), 2),
             })
 
@@ -56,17 +57,14 @@ def generate_shopping_list(request: ShoppingListRequest):
     unresolved_products = []
 
     for line in request.items:
-        recipe_rows = cursor.execute(
-            "SELECT ingredient_name, quantity_needed, unit FROM recipes WHERE product_name = ?",
-            (line.product_name,),
-        ).fetchall()
-
-        if not recipe_rows:
+        # in each ingredient's stock unit: recipe grams become kg
+        line_needs, found = recipe_needs(cursor, line.product_name, line.quantity)
+        if not found:
             unresolved_products.append(line.product_name)
             continue
 
-        for r in recipe_rows:
-            needed[r["ingredient_name"]] += r["quantity_needed"] * line.quantity
+        for ingredient, amount in line_needs.items():
+            needed[ingredient] += amount
 
     conn.close()
 
@@ -82,9 +80,9 @@ def generate_shopping_list(request: ShoppingListRequest):
                 "item_name": ingredient,
                 "category": inv_item["category"] if inv_item else "Uncategorized",
                 "unit": inv_item["unit"] if inv_item else None,
-                "needed_for_orders": round(qty_needed, 2),
-                "currently_in_stock": round(available, 2),
-                "purchase_qty": round(shortfall, 2),
+                "needed_for_orders": round(qty_needed, 3),
+                "currently_in_stock": round(available, 3),
+                "purchase_qty": round(shortfall, 3),
                 "estimated_cost": round(shortfall * cost_per_unit, 2),
                 "reason": "planned orders",
             }

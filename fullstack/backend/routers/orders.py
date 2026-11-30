@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 
 from database import get_connection
 from schemas import OrderCreate, OrderStatusUpdate
+from stock import recipe_needs, use_stock
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -21,12 +22,9 @@ def place_order(order: OrderCreate):
     conn = get_connection()
     cursor = conn.cursor()
 
-    ingredients = cursor.execute(
-        "SELECT ingredient_name, quantity_needed FROM recipes WHERE product_name = ?",
-        (order.product_name,),
-    ).fetchall()
-
-    if not ingredients:
+    # Recipes can be in grams; stock is in kg, so amounts are converted first
+    needed_map, found = recipe_needs(cursor, order.product_name, order.order_quantity)
+    if not found:
         conn.close()
         raise HTTPException(
             status_code=400, detail=f"No recipe found for '{order.product_name}'."
@@ -34,15 +32,9 @@ def place_order(order: OrderCreate):
 
     # --- Check stock availability for every ingredient first ---
     shortages = []
-    needed_map = {}
-
-    for row in ingredients:
-        ingredient = row["ingredient_name"]
-        quantity_needed = row["quantity_needed"] * order.order_quantity
-        needed_map[ingredient] = quantity_needed
-
+    for ingredient, quantity_needed in needed_map.items():
         inv_row = cursor.execute(
-            "SELECT quantity, cost_per_unit FROM inventory WHERE item_name = ?",
+            "SELECT quantity, unit FROM inventory WHERE item_name = ?",
             (ingredient,),
         ).fetchone()
 
@@ -50,40 +42,20 @@ def place_order(order: OrderCreate):
             shortages.append(f"{ingredient} does not exist in inventory.")
             continue
 
-        if inv_row["quantity"] < quantity_needed:
+        if inv_row["quantity"] < quantity_needed - 1e-9:
+            unit = inv_row["unit"] or ""
             shortages.append(
-                f"Not enough stock for {ingredient}. Available: {inv_row['quantity']}, needed: {quantity_needed}"
+                f"Not enough stock for {ingredient}. Available: {inv_row['quantity']:g} {unit}, needed: {quantity_needed:g} {unit}"
             )
 
     if shortages:
         conn.close()
         raise HTTPException(status_code=409, detail=shortages)
 
-    # --- Deduct stock, log usage, compute cost ---
+    # --- Deduct stock (its value goes down at the average price), log usage, compute cost ---
     total_cost = 0.0
-
     for ingredient, quantity_needed in needed_map.items():
-        inv_row = cursor.execute(
-            "SELECT quantity, cost_per_unit FROM inventory WHERE item_name = ?",
-            (ingredient,),
-        ).fetchone()
-
-        new_quantity = inv_row["quantity"] - quantity_needed
-        cursor.execute(
-            "UPDATE inventory SET quantity = ? WHERE item_name = ?",
-            (new_quantity, ingredient),
-        )
-
-        ingredient_cost = quantity_needed * inv_row["cost_per_unit"]
-        total_cost += ingredient_cost
-
-        cursor.execute(
-            """
-            INSERT INTO ingredient_usage (ingredient_name, quantity_used)
-            VALUES (?, ?)
-            """,
-            (ingredient, quantity_needed),
-        )
+        total_cost += use_stock(cursor, ingredient, quantity_needed)
 
     revenue = order.selling_price * order.order_quantity
     profit = revenue - total_cost

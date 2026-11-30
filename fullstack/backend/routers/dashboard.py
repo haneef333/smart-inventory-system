@@ -187,6 +187,7 @@ def dashboard_summary(
         "inventory_overview": {
             "products_in_inventory": len(inventory_df),
             "total_stock": float(inventory_df["quantity"].sum()),
+            "stock_value": round(float(inventory_df["stock_value"].fillna(0).sum()), 2) if "stock_value" in inventory_df else 0,
             "low_stock_count": len(low_stock),
             "low_stock_items": low_stock[
                 ["item_name", "quantity", "reorder_threshold"]

@@ -25,6 +25,7 @@ from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from auth import auth_enabled, read_token
+from stock import convert, recipe_needs, use_stock
 from database import get_connection
 from realtime import hub, notify_owner
 from schemas import OnlineOrderDecline, OnlineOrderIn, OnlineOrderStatusUpdate
@@ -67,20 +68,18 @@ def _load_order(conn, order_id):
 
 
 def _ingredient_needs(cursor, items):
-    """Total quantity of each ingredient needed for all items in an order.
+    """Total quantity of each ingredient needed for all items in an order, in the
+    stock's unit (recipes in grams are converted to kg).
     recipe_scale covers sizes: a 2 kg cake uses twice the 1 kg recipe."""
     needs, missing_recipes = {}, []
     for item in items:
-        rows = cursor.execute(
-            "SELECT ingredient_name, quantity_needed FROM recipes WHERE product_name = ?",
-            (item["product_name"],),
-        ).fetchall()
-        if not rows:
+        scale = item.get("recipe_scale") or 1
+        item_needs, found = recipe_needs(cursor, item["product_name"], item["quantity"] * scale)
+        if not found:
             missing_recipes.append(item["product_name"])
             continue
-        for r in rows:
-            scale = item.get("recipe_scale") or 1
-            needs[r["ingredient_name"]] = needs.get(r["ingredient_name"], 0) + r["quantity_needed"] * item["quantity"] * scale
+        for ingredient, amount in item_needs.items():
+            needs[ingredient] = needs.get(ingredient, 0) + amount
     return needs, missing_recipes
 
 
@@ -93,7 +92,7 @@ def _stock_check(cursor, items):
         ).fetchone()
         if inv is None:
             shortages.append(f"{ingredient} does not exist in inventory.")
-        elif inv["quantity"] < quantity_needed:
+        elif inv["quantity"] < quantity_needed - 1e-9:
             unit = inv["unit"] or ""
             shortages.append(
                 f"Not enough {ingredient}: need {quantity_needed:g} {unit}, have {inv['quantity']:g} {unit}.".replace("  ", " ")
@@ -249,13 +248,18 @@ def availability():
     """How many of each product can be made with the stock on hand right now."""
     conn = get_connection()
     stock = {
-        r["item_name"]: r["quantity"] or 0
-        for r in conn.execute("SELECT item_name, quantity FROM inventory").fetchall()
+        r["item_name"]: (r["quantity"] or 0, r["unit"])
+        for r in conn.execute("SELECT item_name, quantity, unit FROM inventory").fetchall()
     }
     recipes = {}
-    for r in conn.execute("SELECT product_name, ingredient_name, quantity_needed FROM recipes").fetchall():
-        recipes.setdefault(r["product_name"], []).append((r["ingredient_name"], r["quantity_needed"]))
+    for r in conn.execute("SELECT product_name, ingredient_name, quantity_needed, unit FROM recipes").fetchall():
+        have, stock_unit = stock.get(r["ingredient_name"], (0, None))
+        # recipe amounts in grams are compared with stock in kg
+        recipe_unit = r["unit"] or {"kg": "g", "l": "ml"}.get(stock_unit or "", stock_unit)  # no unit = old grams
+        needed = convert(r["quantity_needed"] or 0, recipe_unit, stock_unit or recipe_unit)
+        recipes.setdefault(r["product_name"], []).append((r["ingredient_name"], needed))
     conn.close()
+    stock = {name: qty for name, (qty, _) in stock.items()}
 
     result = {}
     for product, lines in recipes.items():
@@ -343,18 +347,9 @@ def accept_order(order_id: int, background_tasks: BackgroundTasks):
     # --- Deduct stock and log usage (same as placing an order on the Orders page) ---
     cost_per_unit = {}
     for ingredient, quantity_needed in needs.items():
-        inv = cursor.execute(
-            "SELECT quantity, cost_per_unit FROM inventory WHERE item_name = ?", (ingredient,)
-        ).fetchone()
-        cost_per_unit[ingredient] = inv["cost_per_unit"] or 0
-        cursor.execute(
-            "UPDATE inventory SET quantity = ? WHERE item_name = ?",
-            (inv["quantity"] - quantity_needed, ingredient),
-        )
-        cursor.execute(
-            "INSERT INTO ingredient_usage (ingredient_name, quantity_used) VALUES (?, ?)",
-            (ingredient, quantity_needed),
-        )
+        inv = cursor.execute("SELECT cost_per_unit FROM inventory WHERE item_name = ?", (ingredient,)).fetchone()
+        cost_per_unit[ingredient] = (inv["cost_per_unit"] or 0) if inv else 0
+        use_stock(cursor, ingredient, quantity_needed)
 
     # --- One orders + sales row per item, so the dashboard and forecasts include online sales ---
     # A coupon discount is shared across the items in proportion to their price
@@ -362,12 +357,9 @@ def accept_order(order_id: int, background_tasks: BackgroundTasks):
     revenue_share = max(items_total - (order.get("discount") or 0), 0) / items_total
     total_revenue = total_cost = 0.0
     for item in order["items"]:
-        recipe = cursor.execute(
-            "SELECT ingredient_name, quantity_needed FROM recipes WHERE product_name = ?",
-            (item["product_name"],),
-        ).fetchall()
         scale = item.get("recipe_scale") or 1
-        item_cost = sum(r["quantity_needed"] * item["quantity"] * scale * cost_per_unit.get(r["ingredient_name"], 0) for r in recipe)
+        item_needs, _ = recipe_needs(cursor, item["product_name"], item["quantity"] * scale)
+        item_cost = sum(amount * cost_per_unit.get(name, 0) for name, amount in item_needs.items())
         revenue = item["unit_price"] * item["quantity"] * revenue_share
         total_revenue += revenue
         total_cost += item_cost

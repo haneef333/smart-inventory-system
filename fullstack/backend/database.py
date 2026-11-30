@@ -72,6 +72,9 @@ def init_schema(db_path=None):
     conn = get_connection(db_path)
     cursor = conn.cursor()
 
+    # Stock is kept in kg, litres or pieces. cost_per_unit is the average price paid
+    # per unit; stock_value is what the stock on hand is worth at that price;
+    # total_spent is everything ever paid for the item (see stock.py).
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS inventory (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,7 +83,23 @@ def init_schema(db_path=None):
         quantity REAL,
         unit TEXT,
         cost_per_unit REAL,
-        reorder_threshold REAL DEFAULT 10
+        reorder_threshold REAL DEFAULT 10,
+        stock_value REAL DEFAULT 0,
+        total_spent REAL DEFAULT 0
+    )
+    """)
+
+    # Every time stock is bought: how much, what was paid, and the expense it created
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS stock_purchases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        inventory_id INTEGER,
+        item_name TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        unit TEXT,
+        cost REAL DEFAULT 0,
+        expense_id INTEGER,
+        purchased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
 
@@ -211,7 +230,45 @@ def init_schema(db_path=None):
     _add_missing_columns(cursor, conn, "online_order_items", {
         "recipe_scale": "REAL DEFAULT 1", "details": "TEXT", "photo_url": "TEXT",
     })
+    _migrate_inventory(cursor, conn)
     conn.close()
+
+
+def _migrate_inventory(cursor, conn):
+    """Bring older inventory tables up to date. Safe to run every time.
+
+    1. Add stock value and spent-so-far, starting from quantity x price.
+    2. Store grams as kg and ml as litres: 20000 g at 0.06 a gram becomes
+       20 kg at 60 a kg. The money doesn't change."""
+    from stock import UNIT_ALIASES, clean_unit, storage_unit
+
+    existing = {row[1] for row in cursor.execute("PRAGMA table_info(inventory)").fetchall()}
+    if "stock_value" not in existing:
+        cursor.execute("ALTER TABLE inventory ADD COLUMN stock_value REAL DEFAULT 0")
+        cursor.execute("ALTER TABLE inventory ADD COLUMN total_spent REAL DEFAULT 0")
+        cursor.execute(
+            "UPDATE inventory SET stock_value = ROUND(MAX(COALESCE(quantity, 0), 0) * COALESCE(cost_per_unit, 0), 2)"
+        )
+        cursor.execute("UPDATE inventory SET total_spent = stock_value")
+
+    rows = cursor.execute("SELECT id, quantity, unit, cost_per_unit, reorder_threshold FROM inventory").fetchall()
+    for r in rows:
+        unit = clean_unit(r["unit"])
+        target = storage_unit(unit)
+        if target != unit:  # grams or ml
+            cursor.execute(
+                "UPDATE inventory SET quantity = ?, unit = ?, cost_per_unit = ?, reorder_threshold = ? WHERE id = ?",
+                (
+                    round((r["quantity"] or 0) / 1000, 6),
+                    target,
+                    round((r["cost_per_unit"] or 0) * 1000, 4),
+                    round((r["reorder_threshold"] or 0) / 1000, 6),
+                    r["id"],
+                ),
+            )
+        elif (r["unit"] or "").strip().lower() in UNIT_ALIASES and r["unit"] != unit:
+            cursor.execute("UPDATE inventory SET unit = ? WHERE id = ?", (unit, r["id"]))  # "Kgs" -> "kg"
+    conn.commit()
 
 
 def _add_missing_columns(cursor, conn, table, columns):

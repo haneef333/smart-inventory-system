@@ -13,7 +13,7 @@ const ERRORS = {
   network: 'Voice typing needs an internet connection, and does not work in Brave or some privacy browsers. Try Chrome, or type below.',
 }
 
-// Quick-add stock by speaking or typing: "sugar 5kg 250 rupees, 16 eggs, 1kg dark compound"
+// Quick-add stock by speaking or typing: "sugar 5kg cost 300, 16 eggs 100 rupees, butter 500 grams for 250"
 export default function VoiceAdd({ existing, onDone }) {
   const [text, setText] = useState('')
   const [rows, setRows] = useState(null)       // null = nothing parsed yet
@@ -107,7 +107,7 @@ export default function VoiceAdd({ existing, onDone }) {
 
   function review(t = text) {
     const found = prepare(parseStock(t), existing)
-    if (!found.length) { setMsg('I could not find any items. Try "sugar 5kg 250 rupees, 16 eggs".'); setRows(null); return }
+    if (!found.length) { setMsg('I could not find any items. Try "sugar 5kg cost 300, 16 eggs 100 rupees".'); setRows(null); return }
     setMsg(''); setRows(found)
   }
 
@@ -119,13 +119,14 @@ export default function VoiceAdd({ existing, onDone }) {
     let ok = 0
     for (const r of rows) {
       try {
-        if (r.match) await restockItem(r.match.id, Number(r.quantity))
+        const paid = Number(r.price_total) > 0 ? Number(r.price_total) : null
+        if (r.match) await restockItem(r.match.id, Number(r.quantity), { unit: r.unit, total_cost: paid })
         else await addInventoryItem({
           item_name: r.item_name,
           category: r.category,
           quantity: Number(r.quantity),
           unit: r.unit,
-          cost_per_unit: perUnit(r),
+          total_cost: paid || 0,
           reorder_threshold: Number(r.reorder_threshold),
         })
         ok++
@@ -142,8 +143,9 @@ export default function VoiceAdd({ existing, onDone }) {
   return (
     <Panel title="Quick add by voice or text" style={{ marginBottom: 20 }}>
       <p style={{ color: 'var(--flour-dim)', fontSize: 13, marginTop: 0 }}>
-        Say or type everything at once, like <em>“sugar 5kg 250 rupees, 16 eggs 100 rupees, 1kg dark compound”</em>.
-        Prices are what you paid in total. Say <em>“at 50”</em> or <em>“50 per kg”</em> to give the price per unit instead.
+        Say or type everything at once, like <em>“sugar 5kg cost 300, 16 eggs 100 rupees, butter 500 grams for 250”</em>.
+        The price is what you paid in total. Say <em>“rate 60”</em> or <em>“60 per kg”</em> to give the price per kg instead.
+        Grams are saved as kg (500 g = 0.5 kg) and ml as litres. If you already have the item, the new stock and money are added to it.
         You can check and fix everything before it is saved.
       </p>
 
@@ -184,7 +186,7 @@ export default function VoiceAdd({ existing, onDone }) {
           <div style={{ overflowX: 'auto' }}>
             <table style={table} className="wide-table">
               <thead><tr>
-                {['Item', 'Category', 'Qty', 'Unit', 'Price paid ₹', ''].map(h => <th key={h} style={th}>{h}</th>)}
+                {['Item', 'Category', 'Qty', 'Unit', 'Price paid ₹', 'After saving', ''].map(h => <th key={h} style={th}>{h}</th>)}
               </tr></thead>
               <tbody>
                 {rows.map((r, i) => (
@@ -200,18 +202,19 @@ export default function VoiceAdd({ existing, onDone }) {
                     </td>
                     <td style={td}><input style={cell} value={r.category} onChange={e => update(i, { category: e.target.value })} disabled={!!r.match} /></td>
                     <td style={td}><input style={{ ...cell, width: 80 }} type="number" step="any" min="0" value={r.quantity} onChange={e => update(i, { quantity: e.target.value })} /></td>
-                    <td style={td}><input style={{ ...cell, width: 64 }} value={r.unit} onChange={e => update(i, { unit: e.target.value })} disabled={!!r.match} /></td>
                     <td style={td}>
-                      {r.match
-                        ? <span style={{ color: 'var(--flour-dim)', fontSize: 12 }}>keeps current price</span>
-                        : <>
-                            <input style={{ ...cell, width: 90 }} type="number" step="any" min="0" placeholder="0" value={r.price_total}
-                              onChange={e => update(i, { price_total: e.target.value })} />
-                            <div style={{ color: 'var(--flour-dim)', fontSize: 11, marginTop: 3 }}>
-                              {perUnit(r) > 0 ? `₹${round(perUnit(r))} per ${r.unit || 'unit'}` : 'total for this quantity'}
-                            </div>
-                          </>}
+                      <select style={{ ...cell, width: 74 }} value={r.unit} onChange={e => update(i, { unit: e.target.value })}>
+                        {unitChoices(r.unit).map(u => <option key={u} value={u}>{u}</option>)}
+                      </select>
                     </td>
+                    <td style={td}>
+                      <input style={{ ...cell, width: 90 }} type="number" step="any" min="0" placeholder="0" value={r.price_total}
+                        onChange={e => update(i, { price_total: e.target.value })} />
+                      <div style={{ color: 'var(--flour-dim)', fontSize: 11, marginTop: 3 }}>
+                        {perUnit(r) > 0 ? `₹${round(perUnit(r))} per ${unitWord(r.unit)}` : 'total for this quantity'}
+                      </div>
+                    </td>
+                    <td style={{ ...td, fontSize: 12 }} className="num">{afterSaving(r)}</td>
                     <td style={td}><button type="button" style={buttonDanger} onClick={() => setRows(rs => rs.filter((_, idx) => idx !== i))}>Remove</button></td>
                   </tr>
                 ))}
@@ -232,13 +235,44 @@ const cell = { ...input, padding: '6px 8px', fontSize: 13, minWidth: 0 }
 // the app stores cost per unit; people say what they paid in total
 const perUnit = r => (Number(r.quantity) > 0 ? Number(r.price_total || 0) / Number(r.quantity) : 0)
 const round = n => (n >= 1 ? Math.round(n * 100) / 100 : Math.round(n * 10000) / 10000)
+const money = n => `₹${Math.round(Number(n || 0)).toLocaleString('en-IN')}`
+
+const UNIT_LIST = ['kg', 'l', 'pcs', 'packet']
+const unitWord = u => ({ pcs: 'piece', l: 'litre' }[u] || u || 'unit')
+const unitChoices = u => (UNIT_LIST.includes(u) ? UNIT_LIST : [u, ...UNIT_LIST])
+
+// grams/ml typed into a kg/litre item are converted, like the server does
+const SAME = { kg: 1, g: 0.001, l: 1, ml: 0.001 }
+function inItemUnit(qty, from, to) {
+  if (from === to || !(from in SAME) || !(to in SAME)) return qty
+  const kgFamily = u => u === 'kg' || u === 'g'
+  if (kgFamily(from) !== kgFamily(to)) return qty
+  return (qty * SAME[from]) / SAME[to]
+}
+
+// "4 kg → 9 kg · ₹400 → ₹900" for items you already have, "new item" otherwise
+function afterSaving(r) {
+  const qty = Number(r.quantity) || 0
+  const paid = Number(r.price_total) || 0
+  if (!r.match) return paid ? `new: ${qty} ${r.unit}, ${money(paid)}` : `new: ${qty} ${r.unit}`
+  const m = r.match
+  const added = inItemUnit(qty, r.unit, m.unit)
+  const value = Number(m.stock_value || 0)
+  const newValue = value + (paid || added * Number(m.cost_per_unit || 0))
+  return (
+    <>
+      {round(m.quantity)} → {round(Number(m.quantity) + added)} {m.unit}
+      <div style={{ color: 'var(--flour-dim)' }}>{money(value)} → {money(newValue)}{paid ? '' : ' (at current price)'}</div>
+    </>
+  )
+}
 
 function prepare(parsed, existing) {
   const byName = new Map((existing || []).map(i => [i.item_name.trim().toLowerCase(), i]))
   return parsed.map(r => ({
     ...r,
     category: guessCategory(r.item_name),
-    reorder_threshold: 10,
+    reorder_threshold: r.unit === 'pcs' ? 10 : r.unit === 'packet' ? 2 : 1,
     match: byName.get(r.item_name.trim().toLowerCase()) || null,
   }))
 }

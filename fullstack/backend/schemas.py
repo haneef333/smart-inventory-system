@@ -3,16 +3,28 @@ from typing import Literal, Optional
 
 
 class InventoryItemCreate(BaseModel):
-    item_name: str
+    item_name: str = Field(min_length=1, max_length=80)
     category: Optional[str] = None
-    quantity: float = 0
-    unit: Optional[str] = None
-    cost_per_unit: float = 0
-    reorder_threshold: float = 10
+    quantity: float = Field(default=0, ge=0)
+    unit: Optional[str] = None           # kg, g, l, ml, pcs... grams and ml are stored as kg and litres
+    total_cost: Optional[float] = Field(default=None, ge=0)     # what was paid for this quantity
+    cost_per_unit: Optional[float] = Field(default=None, ge=0)  # or the price per unit instead
+    reorder_threshold: float = Field(default=10, ge=0)          # in the same unit as quantity
 
 
 class InventoryRestock(BaseModel):
-    add_quantity: float
+    add_quantity: float = Field(gt=0)
+    unit: Optional[str] = None           # 500 g added to a kg item adds 0.5 kg
+    total_cost: Optional[float] = Field(default=None, ge=0)     # what was paid for it
+
+
+class InventoryUpdate(BaseModel):
+    """Fix an item: rename it, correct a stock count or set the price per unit."""
+    item_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    category: Optional[str] = None
+    quantity: Optional[float] = Field(default=None, ge=0)
+    cost_per_unit: Optional[float] = Field(default=None, ge=0)
+    reorder_threshold: Optional[float] = Field(default=None, ge=0)
 
 
 class RecipeCreate(BaseModel):

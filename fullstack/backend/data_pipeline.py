@@ -100,27 +100,29 @@ def clean_daily_demand():
     conn.close()
 
 
+# Stock in kg, litres or pieces; price per kg / litre / piece; reorder level in the same unit
 INGREDIENTS = [
-    ("Wheat Flour", "Raw Material", 20000, "g", 0.06, 3000),
-    ("Sugar", "Raw Material", 15000, "g", 0.05, 2000),
-    ("Salt", "Raw Material", 5000, "g", 0.02, 500),
-    ("Butter", "Dairy", 10000, "g", 0.5, 1500),
-    ("Milk", "Dairy", 15000, "ml", 0.06, 2000),
+    ("Wheat Flour", "Raw Material", 20, "kg", 60, 3),
+    ("Sugar", "Raw Material", 15, "kg", 50, 2),
+    ("Salt", "Raw Material", 5, "kg", 20, 0.5),
+    ("Butter", "Dairy", 10, "kg", 500, 1.5),
+    ("Milk", "Dairy", 15, "l", 60, 2),
     ("Eggs", "Dairy", 300, "pcs", 8, 40),
-    ("Cocoa Powder", "Raw Material", 5000, "g", 0.8, 800),
-    ("Yeast", "Raw Material", 1000, "g", 1.2, 150),
-    ("Baking Powder", "Raw Material", 1000, "g", 0.9, 150),
-    ("Vanilla Extract", "Flavoring", 1000, "ml", 2.5, 150),
-    ("Cinnamon", "Spice", 500, "g", 3.0, 100),
-    ("Coffee Beans", "Raw Material", 5000, "g", 1.5, 800),
-    ("Tea Leaves", "Raw Material", 3000, "g", 1.2, 500),
-    ("Cocoa Solids (Hot Chocolate Mix)", "Raw Material", 3000, "g", 1.0, 500),
-    ("Almonds", "Raw Material", 4000, "g", 1.8, 600),
-    ("Cream Cheese", "Dairy", 4000, "g", 0.9, 600),
-    ("Jam / Fruit Filling", "Raw Material", 3000, "g", 1.1, 500),
-    ("Chocolate Chips", "Raw Material", 4000, "g", 1.3, 600),
+    ("Cocoa Powder", "Raw Material", 5, "kg", 800, 0.8),
+    ("Yeast", "Raw Material", 1, "kg", 1200, 0.15),
+    ("Baking Powder", "Raw Material", 1, "kg", 900, 0.15),
+    ("Vanilla Extract", "Flavoring", 1, "l", 2500, 0.15),
+    ("Cinnamon", "Spice", 0.5, "kg", 3000, 0.1),
+    ("Coffee Beans", "Raw Material", 5, "kg", 1500, 0.8),
+    ("Tea Leaves", "Raw Material", 3, "kg", 1200, 0.5),
+    ("Cocoa Solids (Hot Chocolate Mix)", "Raw Material", 3, "kg", 1000, 0.5),
+    ("Almonds", "Raw Material", 4, "kg", 1800, 0.6),
+    ("Cream Cheese", "Dairy", 4, "kg", 900, 0.6),
+    ("Jam / Fruit Filling", "Raw Material", 3, "kg", 1100, 0.5),
+    ("Chocolate Chips", "Raw Material", 4, "kg", 1300, 0.6),
 ]
 
+# Recipes stay in grams and ml; orders convert them to the stock's kg and litres
 RECIPES = {
     "Bread": [("Wheat Flour", 400, "g"), ("Yeast", 8, "g"), ("Salt", 6, "g"), ("Sugar", 10, "g")],
     "Cake": [("Wheat Flour", 300, "g"), ("Sugar", 200, "g"), ("Butter", 150, "g"), ("Eggs", 3, "pcs"), ("Baking Powder", 5, "g")],
@@ -155,10 +157,10 @@ def seed_products():
             cursor.execute(
                 """
                 INSERT INTO inventory
-                (item_name, category, quantity, unit, cost_per_unit, reorder_threshold)
-                VALUES (?, ?, ?, ?, ?, ?)
+                (item_name, category, quantity, unit, cost_per_unit, reorder_threshold, stock_value, total_spent)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (name, category, qty, unit, cost, threshold),
+                (name, category, qty, unit, cost, threshold, round(qty * cost, 2), round(qty * cost, 2)),
             )
 
     for product_name, ingredient_list in RECIPES.items():

@@ -50,8 +50,11 @@ export default api
 
 export const getInventory = () => api.get('/inventory').then(r => r.data)
 export const addInventoryItem = (item) => api.post('/inventory', item).then(r => r.data)
-export const restockItem = (id, add_quantity) =>
-  api.patch(`/inventory/${id}/restock`, { add_quantity }).then(r => r.data)
+// extra: { unit, total_cost }  e.g. 5 kg that cost 500
+export const restockItem = (id, add_quantity, extra = {}) =>
+  api.patch(`/inventory/${id}/restock`, { add_quantity, ...extra }).then(r => r.data)
+// fix a stock count, the price per unit, the name or the reorder level
+export const updateInventoryItem = (id, changes) => api.patch(`/inventory/${id}`, changes).then(r => r.data)
 export const deleteInventoryItem = (id) => api.delete(`/inventory/${id}`).then(r => r.data)
 
 export const getRecipes = () => api.get('/recipes').then(r => r.data)
