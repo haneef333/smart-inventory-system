@@ -2,7 +2,7 @@
 
 A full-stack rebuild of the Streamlit prototype, with a REST API backend and a React single-page frontend.
 
-**Live:** [Frontend (Netlify)](https://bucolic-bombolone-5646dd.netlify.app) · [API docs (Render)](https://smart-inventory-system-m0we.onrender.com/docs)
+**Live:** [Frontend (Netlify)](https://smart-inven.netlify.app) · [API docs (Render)](https://smart-inventory-system-m0we.onrender.com/docs)
 
 > The backend is on Render's free tier. The first request after inactivity can take around a minute to respond while the server wakes up.
 
@@ -20,7 +20,10 @@ A full-stack rebuild of the Streamlit prototype, with a REST API backend and a R
 - Per-product demand forecasting
 - Expense tracking by category
 - Shopping list generated from low-stock items
-- Task management
+- Task management and calendar
+- Online orders from the [Crave En storefront](https://github.com/haneef333/crave-en), with instant WebSocket alerts
+- Photo portfolio
+- Login, with a separate private database for each account
 
 ---
 
@@ -49,6 +52,8 @@ A full-stack rebuild of the Streamlit prototype, with a REST API backend and a R
 | Expenses | `GET/POST /api/expenses`, `GET /api/expenses/categories`, `DELETE /api/expenses/{id}` |
 | Shopping list | `GET /api/shopping-list/low-stock`, `POST /api/shopping-list/generate` |
 | Tasks | `GET/POST /api/tasks`, `PATCH/DELETE /api/tasks/{id}` |
+| Online orders | `GET /api/online-orders`, `POST /api/online-orders/{id}/accept`, `POST /api/online-orders/{id}/decline`, `PATCH /api/online-orders/{id}/status`, WebSocket `/api/online-orders/ws` |
+| Portfolio | `GET/POST /api/portfolio`, `DELETE /api/portfolio/{id}` |
 
 Full interactive docs are available at `/docs` (Swagger).
 
@@ -63,7 +68,7 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8010
+uvicorn main:app --reload --port 8000
 ```
 
 On first run it creates the schema, imports the Kaggle bakery dataset, generates demo sales and seeds starter ingredients and recipes.
@@ -76,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Opens at `http://localhost:5173`. The dev server proxies `/api/*` to `http://localhost:8010` (see `vite.config.js`), so both must be running.
+Opens at `http://localhost:5173`. The dev server proxies `/api/*` to `http://localhost:8000` (see `vite.config.js`), so both must be running.
 
 ---
 
