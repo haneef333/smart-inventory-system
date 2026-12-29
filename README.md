@@ -6,7 +6,7 @@ This repo contains **two versions** of the same system:
 
 | Version | Focus | Stack | Live Demo |
 |---|---|---|---|
-| **Full-stack web app** (`/fullstack`) | Software engineering: REST API, SPA frontend, deployment | React (Vite), FastAPI, SQLite, Recharts | [Frontend (Netlify)](https://bucolic-bombolone-5646dd.netlify.app) · [API docs (Render)](https://smart-inventory-system-m0we.onrender.com/docs) |
+| **Full-stack web app** (`/fullstack`) | Software engineering: REST API, SPA frontend, deployment | React (Vite), FastAPI, SQLite, Recharts | [Frontend (Netlify)](https://smart-inven.netlify.app) · [API docs (Render)](https://smart-inventory-system-m0we.onrender.com/docs) |
 | **Streamlit app** (repo root) | Data science: forecasting and analytics | Python, Streamlit, Prophet, XGBoost, Plotly | [Streamlit demo](https://smart-inventory-system-ecm5houyjzh2vim7cbefyd.streamlit.app/) |
 
 > **Note:** the backend runs on Render's free tier, so the first request after inactivity can take around a minute while the server wakes up.
@@ -34,6 +34,8 @@ This project addresses all three in one system, backed by a relational SQLite sc
 - **Analytics dashboard**: revenue and profit trends (daily and monthly), top products, revenue distribution and a live low-stock overview.
 - **Demand forecasting**: trained on real bakery transaction data (Kaggle), comparing a moving-average baseline against XGBoost and Prophet, using a train/test split and engineered features (day of week, lag values, rolling averages, weekend flags).
 - **Expenses, shopping list and tasks** (full-stack version): track expenses by category, generate shopping lists from low-stock items, and manage to-dos.
+- **Online orders** (full-stack version): orders from the [Crave En storefront](https://github.com/haneef333/crave-en) arrive with instant WebSocket alerts; accepting one deducts its ingredients.
+- **Calendar, portfolio and accounts** (full-stack version): plan orders and tasks by date, keep a photo portfolio, and give each signed-up account its own private database.
 - **Self-seeding**: a fresh deployment builds the schema, imports the real dataset, generates demo sales and seeds starter ingredients and recipes automatically.
 
 ---
@@ -64,11 +66,11 @@ The API is documented automatically with Swagger at `/docs`.
 
 Forecast accuracy is evaluated per product on a held-out 30-day test split. Example (Bread):
 
-| Model | RMSE | SMAPE (%) |
-|---|---|---|
-| Moving Average | 8.08 | _update_ |
-| Prophet | 4.69 | _update_ |
-| XGBoost | 6.03 | _update_ |
+| Model | RMSE |
+|---|---|
+| Moving Average | 8.08 |
+| Prophet | 4.69 |
+| XGBoost | 6.03 |
 
 Prophet performed best on RMSE (4.69), roughly 42% lower error than the moving-average baseline. SMAPE replaced MAPE so that low-volume products do not cause divide-by-zero or inflated percentages.
 
